@@ -142,6 +142,15 @@
     margin-top: 10px;
 }
 
+.enclosure-reveal-wrapper {
+    display: flex;
+}
+
+.enclosure-reveal-input {
+    flex: 1 1 auto;
+    width: 100%;
+}
+
 #settings_plugin_enclosure .control-group.error input,
 #settings_plugin_enclosure .control-group.error select,
 #settings_plugin_enclosure .control-group.error textarea {

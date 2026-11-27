@@ -838,21 +838,35 @@ $(function () {
     // ##########
 
     self.onBeforeBinding = function () {
+      // Read the sensor types and the temperature units that the backend puts in the page
       self.sensorTypesByMeasurementType = JSON.parse($('#enclosure-sensor-types-by-measurement-type').text())
       self.temperatureUnits = JSON.parse($('#enclosure-temperature-units').text())
 
+      // Read the settings forms, and register the fields and the forms of each settings list
       const forms = JSON.parse($('#enclosure-settings-forms').text())
       Object.keys(forms).forEach(function (listName) {
         self.settingsFields[listName] = self.formFields(forms[listName])
         self.registerSettingsForms(forms[listName], listName)
       })
 
+      // Add the keys missing from the settings items, now and every time a settings list changes
       self.addMissingKeysToSettings()
       Object.keys(self.settingsFields).forEach(function (listName) {
         self.pluginSettings()[listName].subscribe(self.addMissingKeysToSettings)
       })
 
+      // Load items from settings
       self.loadItemsFromSettings()
+
+      // Mask or unmask a secret field when its reveal button is clicked
+      $('#settings_plugin_enclosure').on('click', 'button[data-toggle="reveal"]', function () {
+        const button = $(this)
+        const input = $(button.data('target'))
+        const isPassword = input.attr('type') === 'password'
+        input.attr('type', isPassword ? 'text' : 'password')
+        button.find('i').toggleClass('fa-eye fa-eye-slash')
+        button.attr('title', isPassword ? gettext('Hide') : gettext('Show'))
+      })
     }
 
     self.onSettingsBeforeSave = function () {

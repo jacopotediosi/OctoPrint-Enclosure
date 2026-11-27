@@ -40,6 +40,28 @@
         </div>
     </div>
 {% endmacro %}
+{% macro secret_control_group(value_binding, label) %}
+    {% set input_id = "enclosure-settings-" ~ value_binding|replace("_", "-") %}
+    <div class="control-group">
+        <label class="control-label">{{ label }}</label>
+        <div class="controls">
+            <div class="enclosure-reveal-wrapper">
+                <input type="password"
+                       id="{{ input_id }}"
+                       class="enclosure-reveal-input"
+                       autocomplete="new-password"
+                       data-bind="value: {{ value_binding }}">
+                <button type="button"
+                        class="btn"
+                        data-toggle="reveal"
+                        data-target="#{{ input_id }}"
+                        title="{{ _('Show') }}">
+                    <i class="fa fa-eye"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
 {% macro select_control_group(value_binding, label, options, help="", disabled=false, placeholder="") %}
     {% set binding -%}
         value: {{ value_binding }}
