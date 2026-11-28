@@ -164,6 +164,28 @@ class Sensors:
         msg = f"Input {index_id} has no dummy sensor"
         raise LookupError(msg)
 
+    def create_unloaded(self, input_settings: dict) -> Sensor:
+        """Create the sensor of an input from its settings, without loading it.
+
+        Args:
+            input_settings (dict): The settings of the input.
+
+        Returns:
+            Sensor: A new sensor, apart from the loaded ones: call its setup() before reading it.
+
+        Raises:
+            ValueError: If the input has no temperature sensor, or its settings are not valid.
+
+        """
+        if input_settings.get("input_type") != InputType.TEMPERATURE_SENSOR.value:
+            msg = "the input has no temperature sensor"
+            raise ValueError(msg)
+
+        input_config = SensorInputConfig.from_settings(input_settings)
+        sensor_class = DummySensor if self._dummy else SENSORS[input_config.temp_sensor_type]
+        sensor_config = sensor_class.config_class.from_settings(input_settings)
+        return sensor_class(sensor_config, self._gpio, self._get_sensor_logger(sensor_class, input_config.index_id))
+
     def setup_pins(self) -> None:
         """Set up the pins of the sensors."""
         for index_id, sensor in self.get_all().items():

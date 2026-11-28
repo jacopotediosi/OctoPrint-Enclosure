@@ -13,7 +13,7 @@ from typing_extensions import override
 from .actions import Actions
 from .api import Api
 from .automations import Automations
-from .engine import ControlLoop, OutputExecutor, Scheduler
+from .engine import ControlLoop, OutputExecutor, Scheduler, SensorTester
 from .frontend import SENSOR_TYPES_BY_MEASUREMENT_TYPE, TEMPERATURE_UNITS, Frontend, SettingsForms
 from .gcode_commands import EncDevHandler, EncHandler
 from .hardware import dummy_gpio, dummy_i2c, gpio
@@ -74,6 +74,7 @@ class EnclosurePlugin(
     _control_loop: ControlLoop
     _scheduler: Scheduler
     _output_executor: OutputExecutor
+    _sensor_tester: SensorTester
     _enc_handler: EncHandler
     _encdev_handler: EncDevHandler
     _notifications: Notifications
@@ -165,6 +166,15 @@ class EnclosurePlugin(
             self._enclosure_settings,
             self._logger,
         )
+        self._sensor_tester = SensorTester(
+            self._sensors,
+            self._sensor_poller,
+            self._gpio_inputs,
+            self._outputs,
+            self._frontend,
+            self._gpio,
+            self._logger,
+        )
 
         # Init the plugin context
         self._plugin_context = PluginContext(
@@ -186,6 +196,7 @@ class EnclosurePlugin(
             scheduler=self._scheduler,
             sensor_poller=self._sensor_poller,
             control_loop=self._control_loop,
+            sensor_tester=self._sensor_tester,
             notifications=self._notifications,
             mqtt=self._mqtt,
         )

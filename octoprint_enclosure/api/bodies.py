@@ -32,6 +32,12 @@ def _parse_bool(value: object) -> bool:
     return value
 
 
+def _parse_object(value: object) -> dict:
+    if not isinstance(value, dict):
+        raise TypeError
+    return value
+
+
 def _parse_number(value: object) -> float:
     if not is_number(value):
         raise TypeError
@@ -70,6 +76,7 @@ class JsonType(NamedTuple):
 
 JSON_TYPES: dict[Any, JsonType] = {
     bool: JsonType("true or false", _parse_bool, {"type": "boolean"}),
+    dict: JsonType("an object", _parse_object, {"type": "object"}),
     Optional[float]: JsonType("a number or null", _parse_number_or_null, {"type": ["number", "null"]}),
     Percent: JsonType("a number from 0 to 100", _parse_percent, {"type": "number", "minimum": 0, "maximum": 100}),
     Rgb: JsonType(

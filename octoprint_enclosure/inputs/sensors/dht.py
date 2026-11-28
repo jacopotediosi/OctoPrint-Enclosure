@@ -40,18 +40,24 @@ class _DhtSensor(PinSensor[DhtConfig]):
         command = [sys.executable, str(WORKER_PATH), self._model, str(self.config.gpio_pin)]
 
         # Read the sensor
-        result = subprocess.run(  # noqa: S603 - no shell, and the only value from the settings is an integer
-            command,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=WORKER_TIMEOUT_SECONDS,
-            check=False,
-        )
+        try:
+            result = subprocess.run(  # noqa: S603 - no shell, and the only value from the settings is an integer
+                command,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=WORKER_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            msg = f"The sensor didn't answer within {WORKER_TIMEOUT_SECONDS} s"
+            raise SensorError(msg) from None
 
         # Check for errors
         if result.returncode != 0:
-            raise SensorError(result.stderr.strip())
+            self._logger.debug("The DHT worker failed:\n%s", result.stderr.strip())
+            lines = result.stderr.strip().splitlines()
+            raise SensorError(lines[-1] if lines else f"The DHT worker exited with code {result.returncode}")
 
         # The worker prints the temperature and the humidity, separated by a space
         temperature, humidity = (float(value) for value in result.stdout.split())

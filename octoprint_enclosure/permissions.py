@@ -25,6 +25,9 @@ class PluginPermission(Enum):
     AUTOMATIONS_ENABLE = "AUTOMATIONS_ENABLE"
     """Enable and disable the automations."""
 
+    SENSORS_TEST = "SENSORS_TEST"
+    """Try the settings of a sensor before saving them."""
+
     @property
     def octoprint_key(self) -> str:
         """The key OctoPrint gives to the permission."""
@@ -84,5 +87,15 @@ def get_additional_permissions() -> list[dict]:
             "permissions": [status],
             "dangerous": True,
             "default_groups": [ADMIN_GROUP, USER_GROUP],
+        },
+        {
+            "key": PluginPermission.SENSORS_TEST.value,
+            "name": "Test sensors",
+            "description": "Allows to try the settings of a sensor before saving them, by reading it once. "
+            'Includes the "Status" permission.',
+            "roles": ["sensors_test"],
+            "permissions": [status],
+            "dangerous": True,
+            "default_groups": [ADMIN_GROUP],
         },
     ]

@@ -358,9 +358,10 @@
         <!-- ko if: $root.isItemOpen($data) -->
         <div class="accordion-inner">
             {{ form_fields(form, list_name) }}
-            <div class="control-group">
+            <div class="control-group enclosure-item-actions">
+                {% if caller is defined %}{{ caller() }}{% endif %}
                 <a title="{{ _('Remove') }}"
-                   class="btn btn-danger pull-right"
+                   class="btn btn-danger enclosure-item-remove"
                    data-bind="click: function() { $root.removeItem('{{ list_name }}', $data) }">
                     <i class="icon-trash"></i>
                 </a>

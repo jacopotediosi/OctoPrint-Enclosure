@@ -110,11 +110,10 @@ $(function () {
   // ##########
 
   function EnclosureViewModel (parameters) {
+    // ##########
+    // ### Const and variables
+    // ##########
     const self = this
-
-    // ##########
-    // ### Dependencies and state
-    // ##########
 
     // OctoPrint view models
     self.settingsViewModel = parameters[0]
@@ -128,15 +127,13 @@ $(function () {
     self.actions = ko.observableArray()
     self.automations = ko.observableArray()
 
-    // Whether the settings dialog is open
-    self.isSettingsOpen = false
-
     // Items of the settings lists whose card is open
     self.openItems = ko.observableArray()
 
-    // Runtime state of inputs and outputs, by id
+    // Runtime state of inputs, outputs and automations, by id
     self.inputStates = {}
     self.outputStates = {}
+    self.automationStates = {}
 
     // Number of frontend pushes received, by kind of state
     self.pushCounts = { inputs: 0, outputs: 0, automations: 0 }
@@ -150,6 +147,12 @@ $(function () {
 
     // The name of each settings item that is not valid
     self.invalidSettingsItemNames = ko.observable([])
+
+    // How long to wait for the outcome of a sensor test
+    const SENSOR_TEST_TIMEOUT_MS = 60 * 1000
+
+    // The last sensor test run
+    self.lastSensorTest = ko.observable(null)
 
     // Types of sensor that read each kind of measurement, as the backend declares them
     self.sensorTypesByMeasurementType = {}
@@ -203,6 +206,7 @@ $(function () {
     self.hasOutputsControlPermission = self.hasPluginPermissionKo('OUTPUTS_CONTROL')
     self.hasActionsRunPermission = self.hasPluginPermissionKo('ACTIONS_RUN')
     self.hasAutomationsEnablePermission = self.hasPluginPermissionKo('AUTOMATIONS_ENABLE')
+    self.hasSensorsTestPermission = self.hasPluginPermissionKo('SENSORS_TEST')
 
     self.canSendGcode = ko.pureComputed(function () {
       return self.hasActionsRunPermission() && self.printerStateViewModel.isOperational()
@@ -558,6 +562,97 @@ $(function () {
     }
 
     // ##########
+    // ### Sensor tests
+    // ##########
+
+    self.isSensorTestRunning = function () {
+      const test = self.lastSensorTest()
+      return test !== null && test.running
+    }
+
+    self.isSensorTestRunningOn = function (input) {
+      const test = self.lastSensorTest()
+      return test !== null && test.running && test.input === input
+    }
+
+    self.endedSensorTestOf = function (input) {
+      const test = self.lastSensorTest()
+      return test !== null && !test.running && test.input === input ? test : null
+    }
+
+    // Clear the last sensor test as soon as a setting of its input changes
+    ko.computed(function () {
+      const test = self.lastSensorTest()
+      if (test !== null && JSON.stringify(ko.mapping.toJS(test.input)) !== test.settingsJson) self.lastSensorTest(null)
+    })
+
+    self.testSensor = function (input) {
+      // Prepare the test
+      const inputSettings = ko.mapping.toJS(input)
+      const test = {
+        input,
+        settingsJson: JSON.stringify(inputSettings),
+        id: null,
+        pushedOutcomes: {},
+        running: true,
+        message: '',
+        isError: false
+      }
+      self.lastSensorTest(test)
+
+      // Run the test
+      OctoPrint.postJson(self.buildPluginUrl('inputs/sensor-test'), { settings: inputSettings })
+        .done(function (response) {
+          test.id = response.test_id
+          self.showSensorTestOutcome(test)
+        })
+        .fail(function (response) {
+          const errors = (response.responseJSON && response.responseJSON.errors) || [gettext('The request failed.')]
+          self.endSensorTest(test, errors.join(' '), true)
+        })
+
+      // Give up if there is no response
+      setTimeout(function () {
+        self.endSensorTest(test, gettext('No answer from the plugin.'), true)
+      }, SENSOR_TEST_TIMEOUT_MS)
+    }
+
+    self.receiveSensorTestOutcome = function (outcome) {
+      const test = self.lastSensorTest()
+      if (test === null || !test.running) return
+
+      test.pushedOutcomes[outcome.test_id] = outcome
+      self.showSensorTestOutcome(test)
+    }
+
+    self.showSensorTestOutcome = function (test) {
+      // Wait for both the id of the test and its outcome
+      const outcome = test.pushedOutcomes[test.id]
+      if (outcome === undefined) return
+
+      // Show the outcome
+      const values = []
+      if (outcome.temperature !== null) {
+        values.push(self.fromCelsius(outcome.temperature) + ' ' + self.temperatureUnitSymbol())
+      }
+      if (outcome.humidity !== null) values.push(outcome.humidity + ' %')
+      if (outcome.air_quality !== null) {
+        values.push(_.sprintf(gettext('air quality %(value)s'), { value: outcome.air_quality }))
+      }
+      const message = outcome.error !== null ? outcome.error : values.join(' · ') || gettext('The sensor gave no values.')
+      self.endSensorTest(test, message, outcome.error !== null)
+    }
+
+    self.endSensorTest = function (test, message, isError) {
+      if (self.lastSensorTest() !== test || !test.running) return
+
+      test.running = false
+      test.message = message
+      test.isError = isError
+      self.lastSensorTest.valueHasMutated()
+    }
+
+    // ##########
     // ### Runtime state
     // ##########
 
@@ -588,11 +683,17 @@ $(function () {
       return state
     }
 
+    self.newAutomationState = function (automation) {
+      return {
+        enabled: ko.observable(automation.enabled())
+      }
+    }
+
     self.attachStates = function (items, states, newState) {
       const kept = {}
       const wrapped = items.map(function (item) {
         const indexId = item.index_id()
-        kept[indexId] = states[indexId] || newState()
+        kept[indexId] = states[indexId] || newState(item)
         return $.extend({}, item, kept[indexId])
       })
       return { states: kept, items: wrapped }
@@ -602,20 +703,18 @@ $(function () {
       const settings = self.pluginSettings()
       const inputs = self.attachStates(settings.rpi_inputs(), self.inputStates, self.newInputState)
       const outputs = self.attachStates(settings.rpi_outputs(), self.outputStates, self.newOutputState)
+      const automations = self.attachStates(settings.automations(), self.automationStates, self.newAutomationState)
       self.inputStates = inputs.states
       self.outputStates = outputs.states
+      self.automationStates = automations.states
       self.inputs(inputs.items)
       self.outputs(outputs.items)
       self.actions(settings.actions())
-      self.automations(settings.automations())
+      self.automations(automations.items)
     }
 
     self.applyState = function (data) {
-      const states = { inputs: self.inputStates, outputs: self.outputStates, automations: {} }
-      self.automations().forEach(function (automation) {
-        states.automations[automation.index_id()] = { enabled: automation.enabled }
-      })
-
+      const states = { inputs: self.inputStates, outputs: self.outputStates, automations: self.automationStates }
       Object.keys(states).forEach(function (kind) {
         (data[kind] || []).forEach(function (item) {
           const state = states[kind][item.id] || {}
@@ -636,7 +735,7 @@ $(function () {
       Object.keys(self.pushCounts).forEach(function (kind) {
         const pushCount = self.pushCounts[kind]
         OctoPrint.get(self.buildPluginUrl(kind)).done(function (items) {
-          if (self.isSettingsOpen || self.pushCounts[kind] !== pushCount) {
+          if (self.pushCounts[kind] !== pushCount) {
             return
           }
           const data = {}
@@ -885,17 +984,21 @@ $(function () {
     self.onUserPermissionsChanged = self.onUserLoggedIn = self.onUserLoggedOut = self.onServerReconnect = self.refreshState
 
     self.onSettingsShown = function () {
-      self.isSettingsOpen = true
       self.openItems.removeAll()
+      self.lastSensorTest(null)
     }
 
     self.onSettingsHidden = function () {
-      self.isSettingsOpen = false
       self.refreshState()
     }
 
     self.onDataUpdaterPluginMessage = function (plugin, data) {
-      if (plugin !== 'enclosure' || self.isSettingsOpen) {
+      if (plugin !== 'enclosure') {
+        return
+      }
+
+      if (data.sensor_test) {
+        self.receiveSensorTestOutcome(data.sensor_test)
         return
       }
 

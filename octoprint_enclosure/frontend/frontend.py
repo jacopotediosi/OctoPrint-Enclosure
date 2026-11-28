@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import TYPE_CHECKING
 
-from octoprint_enclosure.api import AutomationResponse, InputResponse, OutputResponse
+from octoprint_enclosure.api import AutomationResponse, InputResponse, OutputResponse, SensorTestOutcomeResponse
 from octoprint_enclosure.permissions import PluginPermission
 
 if TYPE_CHECKING:
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from octoprint_enclosure.api.responses import ItemResponse
     from octoprint_enclosure.automations import Automations
-    from octoprint_enclosure.inputs import GpioInputs, SensorPoller, Sensors
+    from octoprint_enclosure.inputs import GpioInputs, Reading, SensorPoller, Sensors
     from octoprint_enclosure.outputs import Outputs, Thermostat
 
 
@@ -95,17 +95,22 @@ class Frontend:
 
     def show_message(self, message: str, message_type: Literal["success", "error"]) -> None:
         """Show a popup message."""
-        self._send({"is_msg": True, "msg": message, "msg_type": message_type})
+        self._send({"is_msg": True, "msg": message, "msg_type": message_type}, PluginPermission.STATUS)
+
+    def show_sensor_test(self, test_id: str, reading: Reading | None, error: str | None) -> None:
+        """Show the outcome of a sensor test to the users who can test sensors."""
+        outcome = SensorTestOutcomeResponse.from_outcome(test_id, reading, error)
+        self._send({"sensor_test": asdict(outcome)}, PluginPermission.SENSORS_TEST)
 
     def _send_items(self, name: str, items: Iterable[ItemResponse]) -> None:
-        self._send({name: [asdict(item) for item in sorted(items, key=lambda item: item.id)]})
+        self._send({name: [asdict(item) for item in sorted(items, key=lambda item: item.id)]}, PluginPermission.STATUS)
 
-    def _send(self, data: dict) -> None:
+    def _send(self, data: dict, permission: PluginPermission) -> None:
         try:
             self._plugin_manager.send_plugin_message(
                 self._plugin_identifier,
                 data,
-                permissions=[PluginPermission.STATUS.to_octoprint()],
+                permissions=[permission.to_octoprint()],
             )
         except Exception:
             self._logger.exception("Error sending a message to the UI")

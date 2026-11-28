@@ -46,6 +46,7 @@ class Ds18b20Sensor(PinSensor[Ds18b20Config]):
 
     config_class = Ds18b20Config
     measurement_types = frozenset({MeasurementType.TEMPERATURE})
+    can_share_pin = True
 
     @override
     def read(self) -> Reading:

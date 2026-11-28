@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OctoPrint-Enclosure API",
-    "description": "The API is located at `<OctoPrint URL>/plugin/enclosure`.\n\nA failed request answers with an error status code and the body `{\"errors\": [string]}`, with one message for each problem found.\n\n## Permissions\n\nEach endpoint needs a permission of the plugin. OctoPrint gives the permissions to groups and users (OctoPrint Settings > Access Control), and a request has the permissions of its user, e.g. the user of its API key.\n\n| Permission | Key | Description | Default groups |\n|---|---|---|---|\n| Status | `PLUGIN_ENCLOSURE_STATUS` | Allows to see inputs, outputs, actions and automations, with their state. | `admins`, `users`, `readonly` |\n| Control outputs | `PLUGIN_ENCLOSURE_OUTPUTS_CONTROL` | Allows to turn outputs on and off, and to set their duty cycle, color or target. Includes the \"Status\" permission. | `admins`, `users` |\n| Run actions | `PLUGIN_ENCLOSURE_ACTIONS_RUN` | Allows to run actions, e.g. G-code or shell scripts. Includes the \"Status\" permission. | `admins`, `users` |\n| Enable and disable automations | `PLUGIN_ENCLOSURE_AUTOMATIONS_ENABLE` | Allows to enable and disable automations. Includes the \"Status\" permission. | `admins`, `users` |\n\n## Push messages\n\nThe plugin also sends its state over the OctoPrint push websocket, as plugin messages of the plugin `enclosure`, to the users with the Status permission. A message has one of these attributes:\n\n- `inputs`: the same list as `GET /inputs`\n- `outputs`: the same list as `GET /outputs`\n- `automations`: the same list as `GET /automations`",
+    "description": "The API is located at `<OctoPrint URL>/plugin/enclosure`.\n\nA failed request answers with an error status code and the body `{\"errors\": [string]}`, with one message for each problem found.\n\n## Permissions\n\nEach endpoint needs a permission of the plugin. OctoPrint gives the permissions to groups and users (OctoPrint Settings > Access Control), and a request has the permissions of its user, e.g. the user of its API key.\n\n| Permission | Key | Description | Default groups |\n|---|---|---|---|\n| Status | `PLUGIN_ENCLOSURE_STATUS` | Allows to see inputs, outputs, actions and automations, with their state. | `admins`, `users`, `readonly` |\n| Control outputs | `PLUGIN_ENCLOSURE_OUTPUTS_CONTROL` | Allows to turn outputs on and off, and to set their duty cycle, color or target. Includes the \"Status\" permission. | `admins`, `users` |\n| Run actions | `PLUGIN_ENCLOSURE_ACTIONS_RUN` | Allows to run actions, e.g. G-code or shell scripts. Includes the \"Status\" permission. | `admins`, `users` |\n| Enable and disable automations | `PLUGIN_ENCLOSURE_AUTOMATIONS_ENABLE` | Allows to enable and disable automations. Includes the \"Status\" permission. | `admins`, `users` |\n| Test sensors | `PLUGIN_ENCLOSURE_SENSORS_TEST` | Allows to try the settings of a sensor before saving them, by reading it once. Includes the \"Status\" permission. | `admins` |\n\n## Push messages\n\nThe plugin also sends its state over the OctoPrint push websocket, as plugin messages of the plugin `enclosure`, to the users with the Status permission. A message has one of these attributes:\n\n- `inputs`: the same list as `GET /inputs`\n- `outputs`: the same list as `GET /outputs`\n- `automations`: the same list as `GET /automations`\n- `sensor_test`: the outcome of a test started with `POST /inputs/sensor-test`, as a `SensorTestOutcomeResponse`, sent only to the users with the Test sensors permission",
     "version": "4.13.2"
   },
   "servers": [
@@ -129,6 +129,160 @@
           },
           "404": {
             "description": "No input is set up with that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inputs/sensor-test": {
+      "post": {
+        "tags": [
+          "Inputs"
+        ],
+        "summary": "Test the sensor of an input.",
+        "description": "The sensor is read once, in the background, with the settings received in the request body.\nThe outcome arrives as the push message `sensor_test`, with the id of the test. One test runs at a time.\n\nNeeds the \"Test sensors\" permission.",
+        "operationId": "test_sensor",
+        "security": [
+          {
+            "apiKey": [
+              "PLUGIN_ENCLOSURE_SENSORS_TEST"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SensorTestBody"
+              },
+              "examples": {
+                "test_a_dht22_sensor_on_gpio_4": {
+                  "summary": "Test a DHT22 sensor on GPIO 4",
+                  "value": {
+                    "settings": {
+                      "index_id": 1,
+                      "label": "Enclosure",
+                      "input_type": "temperature_sensor",
+                      "temp_sensor_navbar": true,
+                      "show_graph_temp": false,
+                      "show_graph_humidity": false,
+                      "temp_sensor_type": "22",
+                      "gpio_pin": 4,
+                      "input_pull_resistor": "input_pull_up"
+                    }
+                  }
+                },
+                "test_a_bme280_sensor_at_the_i2c_address_0x76": {
+                  "summary": "Test a BME280 sensor at the I2C address 0x76",
+                  "value": {
+                    "settings": {
+                      "index_id": 1,
+                      "label": "Enclosure",
+                      "input_type": "temperature_sensor",
+                      "temp_sensor_navbar": true,
+                      "show_graph_temp": false,
+                      "show_graph_humidity": false,
+                      "temp_sensor_type": "bme280",
+                      "temp_sensor_i2cbus": 1,
+                      "temp_sensor_address": "0x76"
+                    }
+                  }
+                },
+                "test_a_ds18b20_sensor": {
+                  "summary": "Test a DS18B20 sensor",
+                  "value": {
+                    "settings": {
+                      "index_id": 1,
+                      "label": "Enclosure",
+                      "input_type": "temperature_sensor",
+                      "temp_sensor_navbar": true,
+                      "show_graph_temp": false,
+                      "show_graph_humidity": false,
+                      "temp_sensor_type": "18b20",
+                      "gpio_pin": 4,
+                      "input_pull_resistor": "none",
+                      "ds18b20_serial": "28-0123456789ab"
+                    }
+                  }
+                },
+                "test_the_cpu_sensor_of_the_raspberry_pi": {
+                  "summary": "Test the CPU sensor of the Raspberry Pi",
+                  "value": {
+                    "settings": {
+                      "index_id": 1,
+                      "label": "Enclosure",
+                      "input_type": "temperature_sensor",
+                      "temp_sensor_navbar": true,
+                      "show_graph_temp": false,
+                      "show_graph_humidity": false,
+                      "temp_sensor_type": "rpi"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A sensor test that started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SensorTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The user doesn't have the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A sensor test is already running, or the sensor uses a GPIO pin of another input or of an output.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type is not application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is not a JSON object, or its attributes are unknown, missing or not valid, or the settings are not valid for an input with a temperature sensor.",
             "content": {
               "application/json": {
                 "schema": {
@@ -910,6 +1064,86 @@
           "errors"
         ]
       },
+      "SensorTestBody": {
+        "type": "object",
+        "description": "The input whose sensor to test.",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "properties": {
+              "index_id": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              },
+              "input_type": {
+                "const": "temperature_sensor"
+              },
+              "temp_sensor_type": {
+                "enum": [
+                  "aht10",
+                  "2302",
+                  "am2320",
+                  "bme280",
+                  "bme680",
+                  "11",
+                  "20",
+                  "22",
+                  "18b20",
+                  "max31855",
+                  "mcp9808",
+                  "rpi",
+                  "hum_raw_i2c",
+                  "temp_raw_i2c",
+                  "si7021",
+                  "tmp102"
+                ]
+              },
+              "temp_sensor_navbar": {
+                "type": "boolean"
+              },
+              "show_graph_temp": {
+                "type": "boolean"
+              },
+              "show_graph_humidity": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "index_id",
+              "label",
+              "input_type",
+              "temp_sensor_type",
+              "temp_sensor_navbar",
+              "show_graph_temp",
+              "show_graph_humidity"
+            ],
+            "description": "The settings of the input to test the sensor with: an item of `plugins.enclosure.rpi_inputs` in the OctoPrint settings (`GET /api/settings`). The other fields depend on `temp_sensor_type`."
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "SensorTestResponse": {
+        "type": "object",
+        "description": "A sensor test that started.",
+        "properties": {
+          "test_id": {
+            "type": "string",
+            "format": "uuid",
+            "examples": [
+              "3f2b9c1e-8d4a-4f6b-9e0c-7a5d2b1f8e6c"
+            ],
+            "description": "The id of the test that started."
+          }
+        },
+        "required": [
+          "test_id"
+        ]
+      },
       "RegularOutputResponse": {
         "type": "object",
         "description": "An output that is only on or off, like a relay.",
@@ -1207,6 +1441,58 @@
           "enabled"
         ],
         "additionalProperties": false
+      },
+      "SensorTestOutcomeResponse": {
+        "type": "object",
+        "description": "The outcome of a sensor test.",
+        "properties": {
+          "test_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The id of the test."
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "examples": [
+              21.5
+            ],
+            "description": "The temperature in Celsius, or null if the sensor has none or couldn't be read."
+          },
+          "humidity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "examples": [
+              40.2
+            ],
+            "description": "The relative humidity in percent, or null if the sensor has none or couldn't be read."
+          },
+          "air_quality": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The air quality index, or null if the sensor has none or couldn't be read."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the sensor couldn't be read, or null if it was read."
+          }
+        },
+        "required": [
+          "test_id",
+          "temperature",
+          "humidity",
+          "air_quality",
+          "error"
+        ]
       }
     },
     "securitySchemes": {

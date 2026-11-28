@@ -151,6 +151,31 @@
     width: 100%;
 }
 
+.enclosure-item-actions {
+    display: flex;
+    align-items: center;
+}
+
+.enclosure-item-remove {
+    margin-left: auto;
+}
+
+.enclosure-sensor-test-wrapper {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.enclosure-sensor-test-outcome {
+    display: -webkit-box;
+    margin: 0 10px;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
 #settings_plugin_enclosure .control-group.error input,
 #settings_plugin_enclosure .control-group.error select,
 #settings_plugin_enclosure .control-group.error textarea {

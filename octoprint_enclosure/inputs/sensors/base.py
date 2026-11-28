@@ -115,6 +115,9 @@ class Sensor(ABC, Generic[_ConfigT]):
     measurement_types: ClassVar[frozenset[MeasurementType]]
     """What the sensor measures."""
 
+    can_share_pin: ClassVar[bool] = False
+    """Whether sensors of this type can share their GPIO pin with each other, e.g. on a 1-Wire bus."""
+
     config: _ConfigT
     """The configuration of the sensor."""
 

@@ -38,7 +38,27 @@
             </p>
             <hr />
             <form class="form-horizontal">
-                <div data-bind="foreach: pluginSettings().rpi_inputs">{{ item_card("rpi_inputs") }}</div>
+                <div data-bind="foreach: pluginSettings().rpi_inputs">
+                    {% call item_card("rpi_inputs") %}
+                        <div class="enclosure-sensor-test-wrapper"
+                             data-bind="if: input_type() === 'temperature_sensor' && $root.hasSensorsTestPermission()">
+                            <button type="button"
+                                    class="btn"
+                                    data-bind="click: $root.testSensor, disable: $root.isSensorTestRunning() || $root.isSettingsInvalid('rpi_inputs', $data)">
+                                <i class="fa"
+                                   data-bind="css: $root.isSensorTestRunningOn($data) ? 'fa-spinner fa-spin' : 'fa-play'"></i>
+                                <span data-bind="text: $root.isSensorTestRunningOn($data) ? '{{ _('Reading the sensor...')|esq }}' : '{{ _('Test sensor')|esq }}'"></span>
+                            </button>
+                            <div class="enclosure-sensor-test-outcome"
+                                 data-bind="with: $root.endedSensorTestOf($data)">
+                                <span data-bind="css: isError ? 'text-error' : 'text-success', attr: {title: message}">
+                                    <i class="fa" data-bind="css: isError ? 'fa-times' : 'fa-check'"></i>
+                                    <span data-bind="text: message"></span>
+                                </span>
+                            </div>
+                        </div>
+                    {% endcall %}
+                </div>
                 <div class="control-group">
                     <button type="button"
                             class="btn pull-right"

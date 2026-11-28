@@ -13,6 +13,7 @@ from dataclasses import MISSING, fields
 from pathlib import Path
 
 import octoprint_enclosure
+from octoprint_enclosure.api import SensorTestOutcomeResponse
 from octoprint_enclosure.api.api import OPENAPI_PATH, Api
 from octoprint_enclosure.api.bodies import JSON_TYPES, Body
 from octoprint_enclosure.api.responses import ErrorResponse
@@ -128,6 +129,9 @@ class OpenApiDocument:
                     operation = self._operation(route, method_names[route.function], tag)
                     paths.setdefault(openapi_path, {})[route.method.lower()] = operation
 
+        # The schemas of the push messages that no route answers with
+        self._schema_reference(SensorTestOutcomeResponse)
+
         return {
             "openapi": OPENAPI_VERSION,
             "info": {
@@ -190,7 +194,9 @@ class OpenApiDocument:
             (
                 "- `inputs`: the same list as `GET /inputs`\n"
                 "- `outputs`: the same list as `GET /outputs`\n"
-                "- `automations`: the same list as `GET /automations`"
+                "- `automations`: the same list as `GET /automations`\n"
+                "- `sensor_test`: the outcome of a test started with `POST /inputs/sensor-test`, as a "
+                "`SensorTestOutcomeResponse`, sent only to the users with the Test sensors permission"
             ),
         ]
         return "\n\n".join(paragraphs)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import math
 import threading
 import time
 from dataclasses import dataclass
@@ -10,7 +12,7 @@ from .base import Reading, SensorError
 
 if TYPE_CHECKING:
     import logging
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Iterator
 
     from .base import Sensor
     from .sensors import Sensors
@@ -70,11 +72,14 @@ class SensorPoller:
     _states: dict[int, _SensorState]
     """The state of each sensor, by the id of its input."""
 
-    _started_at: dict[int, float]
-    """When each sensor started being read, as a monotonic time, by the id of its input."""
+    _watched_since: dict[int, float]
+    """Since when each sensor is watched for answers, as a monotonic time, by the id of its input."""
 
     _polled: dict[int, Sensor]
     """The sensor to read for each input, by the id of the input."""
+
+    _sensor_locks: dict[int, threading.Lock]
+    """Held by every reading of each sensor, by the id of its input."""
 
     _lock: threading.Lock
     """Held by every access to the sensors, the readings and the states."""
@@ -95,8 +100,9 @@ class SensorPoller:
         self._started = False
         self._outcomes = {}
         self._states = {}
-        self._started_at = {}
+        self._watched_since = {}
         self._polled = {}
+        self._sensor_locks = {}
         self._lock = threading.Lock()
 
     def load(self, inputs_settings: Iterable[dict]) -> None:
@@ -117,7 +123,7 @@ class SensorPoller:
                 del self._polled[index_id]
                 self._outcomes.pop(index_id, None)
                 self._states.pop(index_id, None)
-                self._started_at.pop(index_id, None)
+                self._watched_since.pop(index_id, None)
 
             # Handle new sensors
             for index_id, sensor in sensors.items():
@@ -143,6 +149,38 @@ class SensorPoller:
             self._started = True
             for index_id, sensor in self._polled.items():
                 self._start_reading(index_id, sensor)
+
+    @contextlib.contextmanager
+    def pause(self, index_id: int) -> Iterator[None]:
+        """Pause the readings of an input during a with block.
+
+        A pause doesn't make the input taken for stuck, unless it lasts too long.
+
+        Args:
+            index_id (int): The id of the input, with a sensor or not.
+
+        Yields:
+            None: Once the readings of the input are paused.
+
+        Raises:
+            SensorError: If the reading of the input in progress doesn't end in time.
+
+        """
+        # Wait for the reading in progress, as long as a reading may last
+        sensor_lock = self._get_sensor_lock(index_id)
+        if not sensor_lock.acquire(timeout=READING_MAX_AGE_SECONDS):
+            msg = f"The sensor of input {index_id} is still being read and doesn't answer"
+            raise SensorError(msg)
+
+        # Watch the input again from the end of the pause, or from when a reading would have ended
+        try:
+            with self._lock:
+                self._watched_since[index_id] = time.monotonic() + READING_MAX_AGE_SECONDS
+            yield
+        finally:
+            with self._lock:
+                self._watched_since[index_id] = time.monotonic()
+            sensor_lock.release()
 
     def read_all(self) -> None:
         """Read every sensor now, on the calling thread."""
@@ -206,8 +244,11 @@ class SensorPoller:
                     continue
 
                 outcome = self._outcomes.get(index_id)
-                last_answer = self._started_at.get(index_id) if outcome is None else outcome.time
-                if last_answer is None or now - last_answer <= READING_MAX_AGE_SECONDS:
+                last_answer = max(
+                    self._watched_since.get(index_id, -math.inf),
+                    -math.inf if outcome is None else outcome.time,
+                )
+                if last_answer == -math.inf or now - last_answer <= READING_MAX_AGE_SECONDS:
                     continue
 
                 self._states[index_id] = _SensorState.STUCK
@@ -233,7 +274,7 @@ class SensorPoller:
         )
         thread.daemon = True
         thread.start()
-        self._started_at[index_id] = time.monotonic()
+        self._watched_since[index_id] = time.monotonic()
 
     def _poll(self, index_id: int, sensor: Sensor, shift_seconds: float) -> None:
         read_interval_seconds = READ_INTERVAL_SECONDS + shift_seconds
@@ -252,10 +293,15 @@ class SensorPoller:
             time.sleep(max(0, read_interval_seconds - (time.monotonic() - started)))
             read_interval_seconds = READ_INTERVAL_SECONDS
 
+    def _get_sensor_lock(self, index_id: int) -> threading.Lock:
+        with self._lock:
+            return self._sensor_locks.setdefault(index_id, threading.Lock())
+
     def _read(self, index_id: int, sensor: Sensor) -> None:
         # Get the reading
         try:
-            reading = sensor.read()
+            with self._get_sensor_lock(index_id):
+                reading = sensor.read()
         except Exception as error:  # noqa: BLE001 - the error is kept in the outcome of the reading
             self._logger.debug("Couldn't read the sensor of input %s: %s", index_id, error)
             outcome = _ReadingOutcome(None, error, time.monotonic())
