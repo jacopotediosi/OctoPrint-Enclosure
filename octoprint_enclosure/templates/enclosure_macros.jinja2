@@ -215,7 +215,7 @@
 {% macro textarea_widget(field) %}
     <textarea rows="4" class="block" data-bind="value: {{ field.name }}"></textarea>
 {% endmacro %}
-{% macro field_widget(field, field_path) %}
+{% macro field_widget(field) %}
     {% set widgets = {
         "id": id_widget,
         "octoprint_events": octoprint_events_widget,
@@ -227,7 +227,7 @@
     {% if field.type in ["SensorInputId", "GpioInputId", "OutputId", "ActionId"] %}
         {{ select_input(
             field,
-            "$root.linkableSettingsItems('" ~ field_path ~ "', $data)",
+            "$root.linkableSettingsItems('" ~ field.path ~ "', $data)",
             options_value="'index_id'",
             options_text="'label'"
         ) }}
@@ -238,27 +238,15 @@
     {% endif %}
 {% endmacro %}
 {# GENERATED FORMS: FIELDS #}
-{% macro visible_binding(field) -%}
-    {%- set output_types = field.visible_if_output_type or {} -%}
-    {%- for name, values in (field.visible_if or {}).items() -%}
-        {{ values|tojson|forceescape }}.indexOf({{ name }}()) >= 0
-        {%- if not loop.last or output_types %} && {% endif -%}
-    {%- endfor -%}
-    {%- for name, types in output_types.items() -%}
-        {{ types|tojson|forceescape }}.indexOf($root.outputType({{ name }}())) >= 0
-        {%- if not loop.last %} && {% endif -%}
-    {%- endfor -%}
-{%- endmacro %}
-{% macro field_control_group(field, field_path) %}
+{% macro field_control_group(field) %}
     {% set is_checkbox = field.type == "bool" and field.choices is none %}
     {% set is_required = not field.optional and not is_checkbox %}
-    {% set visible = visible_binding(field) %}
-    {% set field_problem = "$root.settingsFieldProblem('" ~ field_path ~ "', $data)" %}
+    {% set field_problem = "$root.settingsFieldProblem('" ~ field.path ~ "', $data)" %}
     <div class="control-group{% if is_required %} enclosure-required{% endif %}"
-         data-bind="{% if visible %}visible: {{ visible }}, {% endif %}css: {error: {{ field_problem }}}">
+         data-bind="visible: $root.isSettingsFieldVisible('{{ field.path }}', $data), css: {error: {{ field_problem }}}">
         {% if not is_checkbox %}<label class="control-label">{{ _(field.label) }}</label>{% endif %}
         <div class="controls">
-            {{ field_widget(field, field_path) }}
+            {{ field_widget(field) }}
             {% if field.help_text %}<span class="help-block">{{ _(field.help_text) }}</span>{% endif %}
             {% for variant in field.variants|default([]) %}
                 {% if variant.help_text %}
@@ -272,11 +260,11 @@
     </div>
 {% endmacro %}
 {# GENERATED FORMS: FORMS #}
-{% macro form_list(list_field, list_field_path) %}
+{% macro form_list(list_field) %}
     <div data-bind="foreach: {{ list_field.name }}">
         <div class="well well-small"
-             data-bind="css: {'enclosure-invalid-settings': $root.isSettingsInvalid('{{ list_field_path }}[]', $data)}">
-            {{ form_fields(list_field.list_item_form, list_field_path ~ "[]") }}
+             data-bind="css: {'enclosure-invalid-settings': $root.isSettingsInvalid('{{ list_field.path }}', $data)}">
+            {{ form_fields(list_field.list_item_form) }}
             <div class="clearfix">
                 <a title="{{ _('Remove %(label)s', label=_(list_field.label)) }}"
                    class="btn btn-small btn-danger pull-right"
@@ -296,15 +284,14 @@
         </div>
     </div>
 {% endmacro %}
-{% macro form_fields(form, form_path) %}
+{% macro form_fields(form) %}
     {% for field in form %}
-        {% set field_path = form_path ~ "." ~ field.name %}
         {% if field.list_item_form is defined %}
-            {{ form_list(field, field_path) }}
+            {{ form_list(field) }}
         {% else %}
-            {{ field_control_group(field, field_path) }}
+            {{ field_control_group(field) }}
             {% for variant in field.variants|default([]) %}
-                <div data-bind="if: {{ field.name }}() == {{ variant.value|tojson|forceescape }}">{{ form_fields(variant.form, field_path ~ "=" ~ variant.value) }}</div>
+                <div data-bind="if: {{ field.name }}() == {{ variant.value|tojson|forceescape }}">{{ form_fields(variant.form) }}</div>
             {% endfor %}
         {% endif %}
     {% endfor %}
@@ -323,9 +310,8 @@
         {% set text = (_(field.label) ~ " ")|tojson|forceescape ~ " + " ~ field.name ~ "()" %}
         {% set is_set = "[null, ''].indexOf(" ~ field.name ~ "()) < 0" %}
     {% endif %}
-    {% set visible = visible_binding(field) %}
     <span class="enclosure-item-summary-part"
-          data-bind="visible: {% if visible %}{{ visible }} && {% endif %}{{ is_set }}, text: {{ text }}"></span>
+          data-bind="visible: $root.isSettingsFieldVisible('{{ field.path }}', $data) && {{ is_set }}, text: {{ text }}"></span>
 {% endmacro %}
 {% macro item_summary(form) %}
     {% for field in form %}
@@ -357,7 +343,7 @@
         </div>
         <!-- ko if: $root.isItemOpen($data) -->
         <div class="accordion-inner">
-            {{ form_fields(form, list_name) }}
+            {{ form_fields(form) }}
             <div class="control-group enclosure-item-actions">
                 {% if caller is defined %}{{ caller() }}{% endif %}
                 <a title="{{ _('Remove') }}"

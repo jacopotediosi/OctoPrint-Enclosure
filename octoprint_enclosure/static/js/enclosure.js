@@ -141,9 +141,8 @@ $(function () {
     // Fields that the items of each settings list have, as the backend describes them
     self.settingsFields = {}
 
-    // The settings forms as the backend describes them, by their path in the forms, e.g.
-    // "automations.automation_type=rule.reactions[]" for the form of an automation rule reaction
-    self.settingsFormsByPath = {}
+    // The fields of the settings forms as the backend describes them, by their path
+    self.settingsFieldsByPath = {}
 
     // The name of each settings item that is not valid
     self.invalidSettingsItemNames = ko.observable([])
@@ -384,36 +383,25 @@ $(function () {
       })
     }
 
-    self.registerSettingsForms = function (form, formPath) {
-      // Register the form
-      self.settingsFormsByPath[formPath] = form
-
-      // Register the forms that its fields contain
+    self.registerSettingsFields = function (form) {
       form.forEach(function (field) {
-        const fieldPath = formPath + '.' + field.name
+        // Register the field
+        self.settingsFieldsByPath[field.path] = field
 
         // Register the form of the items of a list
         if (field.list_item_form !== undefined) {
-          self.registerSettingsForms(field.list_item_form, fieldPath + '[]')
+          self.registerSettingsFields(field.list_item_form)
         }
 
         // Register the form that each choice of a field shows
         ;(field.variants || []).forEach(function (variant) {
-          self.registerSettingsForms(variant.form, fieldPath + '=' + variant.value)
+          self.registerSettingsFields(variant.form)
         })
       })
     }
 
-    self.findSettingsField = function (fieldPath) {
-      const formPath = fieldPath.slice(0, fieldPath.lastIndexOf('.'))
-      const fieldName = fieldPath.slice(fieldPath.lastIndexOf('.') + 1)
-      return self.settingsFormsByPath[formPath].filter(function (field) {
-        return field.name === fieldName
-      })[0]
-    }
-
     self.linkableSettingsItems = function (fieldPath, item) {
-      const field = self.findSettingsField(fieldPath)
+      const field = self.settingsFieldsByPath[fieldPath]
 
       // Give the sensors that read what the device of a thermostat acts on, for the sensor of the thermostat
       if (field.widget === 'thermostat_sensor') {
@@ -449,7 +437,8 @@ $(function () {
     // ### Invalid settings
     // ##########
 
-    self.isSettingsFieldUsed = function (field, item) {
+    self.isSettingsFieldVisible = function (fieldPath, item) {
+      const field = self.settingsFieldsByPath[fieldPath]
       const visibleIf = field.visible_if || {}
       const visibleIfOutputType = field.visible_if_output_type || {}
       return Object.keys(visibleIf).every(function (name) {
@@ -460,10 +449,10 @@ $(function () {
     }
 
     self.settingsFieldProblem = function (fieldPath, item) {
-      const field = self.findSettingsField(fieldPath)
+      const field = self.settingsFieldsByPath[fieldPath]
 
-      // If the field is not used, there cannot be any problems
-      if (!self.isSettingsFieldUsed(field, item)) return ''
+      // If the field is hidden, there cannot be any problems
+      if (!self.isSettingsFieldVisible(fieldPath, item)) return ''
 
       // Check that the field is set, unless it is optional
       const value = ko.unwrap(item[field.name])
@@ -515,25 +504,26 @@ $(function () {
       return ''
     }
 
-    self.isSettingsInvalid = function (formPath, item) {
-      // Check each field of the form, and the forms it contains
-      return self.settingsFormsByPath[formPath].some(function (field) {
-        const fieldPath = formPath + '.' + field.name
+    self.isSettingsInvalid = function (listPath, item) {
+      // Check each field of a form, and the forms it contains
+      const isFormInvalid = function (form, item) {
+        return form.some(function (field) {
+          // Check the settings of each item of a list
+          if (field.list_item_form !== undefined) {
+            return item[field.name]().some(function (listItem) {
+              return isFormInvalid(field.list_item_form, listItem)
+            })
+          }
 
-        // Check the settings of each item of a list
-        if (field.list_item_form !== undefined) {
-          return item[field.name]().some(function (listItem) {
-            return self.isSettingsInvalid(fieldPath + '[]', listItem)
-          })
-        }
-
-        // Check any other field, and the form it shows for the value chosen, if it has choices
-        const variant = (field.variants || []).filter(function (variant) {
-          return String(variant.value) === String(ko.unwrap(item[field.name]))
-        })[0]
-        return self.settingsFieldProblem(fieldPath, item) !== '' ||
-          (variant !== undefined && self.isSettingsInvalid(fieldPath + '=' + variant.value, item))
-      })
+          // Check any other field, and the form it shows for the value chosen, if it has choices
+          const variant = (field.variants || []).filter(function (variant) {
+            return String(variant.value) === String(ko.unwrap(item[field.name]))
+          })[0]
+          return self.settingsFieldProblem(field.path, item) !== '' ||
+            (variant !== undefined && isFormInvalid(variant.form, item))
+        })
+      }
+      return isFormInvalid(self.settingsFieldsByPath[listPath].list_item_form, item)
     }
 
     self.reportInvalidSettingsItems = function () {
@@ -945,7 +935,7 @@ $(function () {
       const forms = JSON.parse($('#enclosure-settings-forms').text())
       Object.keys(forms).forEach(function (listName) {
         self.settingsFields[listName] = self.formFields(forms[listName])
-        self.registerSettingsForms(forms[listName], listName)
+        self.registerSettingsFields([{ path: listName, list_item_form: forms[listName] }])
       })
 
       // Add the keys missing from the settings items, now and every time a settings list changes

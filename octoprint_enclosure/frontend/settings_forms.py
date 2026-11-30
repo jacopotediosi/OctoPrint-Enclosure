@@ -54,7 +54,9 @@ class SettingsForms:
     """The form of an item of each list of the settings, by the name of the list.
 
     A form is the list of its fields, in the order they are shown. Each field is a dictionary that describes
-    the field. Two kinds of field hold other forms, under one more key:
+    the field. Its "path" names it among all the forms, e.g.
+    "automations.automation_type=rule.reactions[].reaction_type=output_control.controlled_io" for the output of an
+    output control reaction of an automation rule. Two kinds of field hold other forms, under one more key:
 
     - "variants", for a field that chooses other fields: for each of its choices, the form with the fields shown
       after it.
@@ -99,17 +101,22 @@ class SettingsForms:
 
         # Forms
         self.forms = {
-            "rpi_inputs": self._describe_form(InputConfig, INPUTS),
-            "rpi_outputs": self._describe_form(OutputConfig, OUTPUTS),
-            "actions": self._describe_form(ActionConfig, ACTIONS),
-            "automations": self._describe_form(AutomationConfig, AUTOMATIONS),
+            "rpi_inputs": self._describe_form(InputConfig, INPUTS, "rpi_inputs"),
+            "rpi_outputs": self._describe_form(OutputConfig, OUTPUTS, "rpi_outputs"),
+            "actions": self._describe_form(ActionConfig, ACTIONS, "actions"),
+            "automations": self._describe_form(AutomationConfig, AUTOMATIONS, "automations"),
         }
 
     ##########
     ### Forms
     ##########
 
-    def _describe_form(self, config_class: type[BaseConfig], type_classes: Mapping[Any, Any]) -> list[dict[str, Any]]:
+    def _describe_form(
+        self,
+        config_class: type[BaseConfig],
+        type_classes: Mapping[Any, Any],
+        path: str,
+    ) -> list[dict[str, Any]]:
         descriptions: list[dict[str, Any]] = []
         for description in config_class.describe():
             if description["type"] == "bool" and description["choices"] is None:
@@ -121,24 +128,33 @@ class SettingsForms:
 
             get_widget_data = self._widget_data.get(description["widget"])
             widget_data = get_widget_data(description["name"], config_class) if get_widget_data is not None else {}
-            descriptions.append({**description, **widget_data, "empty": empty})
+            field_path = f"{path}.{description['name']}"
+            descriptions.append({**description, **widget_data, "empty": empty, "path": field_path})
 
         if type_classes:
             names = [description["name"] for description in descriptions]
             variants = []
             for type_member, type_class in type_classes.items():
-                form = self._describe_form(type_class.config_class, getattr(type_class, "config_type_classes", {}))
+                variant_path = f"{path}.{config_class.type_field_name}={type_member.value}"
+                form = self._describe_form(
+                    type_class.config_class,
+                    getattr(type_class, "config_type_classes", {}),
+                    variant_path,
+                )
 
                 for nested_item_list in getattr(type_class, "nested_item_lists", ()):
+                    list_path = f"{variant_path}.{nested_item_list.settings_key}"
                     form.append(
                         {
                             "name": nested_item_list.settings_key,
                             "label": nested_item_list.item_label,
                             "default": None,
                             "empty": [],
+                            "path": list_path,
                             "list_item_form": self._describe_form(
                                 nested_item_list.shared_item_config_class,
                                 nested_item_list.item_type_classes,
+                                f"{list_path}[]",
                             ),
                         },
                     )
