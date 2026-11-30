@@ -78,7 +78,3 @@ class LedstripOutput(ColorOutput[LedstripConfig]):
             self._gpio.output(self.config.ledstrip_gpio_dat, bool((value >> bit) & 1))
             self._gpio.output(self.config.ledstrip_gpio_clk, self._gpio.LOW)
             self._gpio.output(self.config.ledstrip_gpio_clk, self._gpio.HIGH)
-
-    @override
-    def run_enc_command(self, command: str) -> None:
-        return None

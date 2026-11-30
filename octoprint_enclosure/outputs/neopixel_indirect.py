@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from typing_extensions import override
 
 from octoprint_enclosure.config import HexInt, config_field
-from octoprint_enclosure.utils import N_, Rgb, get_gcode_param
+from octoprint_enclosure.utils import N_
 
-from .color import ColorOutput, ColorSetpoint
+from .color import ColorOutput
 from .config import OutputConfig
 
 BUS = 1
@@ -72,11 +72,3 @@ class NeopixelIndirectOutput(ColorOutput[NeopixelIndirectConfig]):
         self._logger.debug("Writing %s to I2C address %s", data, config.microcontroller_address)
         with self._i2c.SMBus(BUS) as bus:
             bus.write_i2c_block_data(config.microcontroller_address, 0, data)
-
-    @override
-    def run_enc_command(self, command: str) -> str:
-        red, green, blue = (int(get_gcode_param(command, letter)) for letter in "RGB")
-
-        self.turn_on(ColorSetpoint(Rgb(red, green, blue)))
-
-        return f"Setting NEOPIXEL output {self.config.index_id} to red: {red} green: {green} blue: {blue}"

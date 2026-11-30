@@ -9,10 +9,10 @@ from pathlib import Path
 from typing_extensions import override
 
 from octoprint_enclosure.config import config_field
-from octoprint_enclosure.utils import N_, Rgb, get_gcode_param
+from octoprint_enclosure.utils import N_
 
 from .base import OutputError
-from .color import ColorOutput, ColorSetpoint
+from .color import ColorOutput
 from .config import OutputConfig
 
 WORKER_PATH = Path(__file__).with_name("neopixel_direct_worker.py")
@@ -118,11 +118,3 @@ class NeopixelDirectOutput(ColorOutput[NeopixelDirectConfig]):
         if process.returncode != 0:
             msg = f"The NeoPixel worker exited with code {process.returncode}: {stderr.strip()}"
             raise OutputError(msg)
-
-    @override
-    def run_enc_command(self, command: str) -> str:
-        red, green, blue = (int(get_gcode_param(command, letter)) for letter in "RGB")
-
-        self.turn_on(ColorSetpoint(Rgb(red, green, blue)))
-
-        return f"Setting NEOPIXEL output {self.config.index_id} to red: {red} green: {green} blue: {blue}"

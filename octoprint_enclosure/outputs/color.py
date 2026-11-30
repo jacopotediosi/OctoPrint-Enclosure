@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, TypeVar
 from typing_extensions import override
 
 from octoprint_enclosure.config import BaseConfig
-from octoprint_enclosure.utils import Rgb
+from octoprint_enclosure.utils import Rgb, get_gcode_param
 
 from .base import Output
 from .config import OutputConfig
@@ -80,6 +80,14 @@ class ColorOutput(Output[_ConfigT, ColorSetpoint]):
 
         """
         self._set_color(0, 0, 0)
+
+    @override
+    def run_enc_command(self, command: str) -> str:
+        red, green, blue = (int(get_gcode_param(command, letter)) for letter in "RGB")
+
+        self.turn_on(ColorSetpoint(Rgb(red, green, blue)))
+
+        return f"Setting output {self.config.index_id} to red: {red} green: {green} blue: {blue}"
 
     def _set_color(self, red: int, green: int, blue: int) -> None:
         self._write_color(red, green, blue)
