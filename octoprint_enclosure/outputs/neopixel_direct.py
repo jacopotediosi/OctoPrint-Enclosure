@@ -11,7 +11,6 @@ from typing_extensions import override
 from octoprint_enclosure.config import config_field
 from octoprint_enclosure.utils import N_
 
-from .base import OutputError
 from .color import ColorOutput
 from .config import OutputConfig
 
@@ -113,8 +112,8 @@ class NeopixelDirectOutput(ColorOutput[NeopixelDirectConfig]):
                 except subprocess.TimeoutExpired:
                     process.kill()
                 msg = f"The NeoPixel worker didn't end within {WORKER_TIMEOUT_SECONDS} s"
-                raise OutputError(msg) from None
+                raise RuntimeError(msg) from None
 
         if process.returncode != 0:
             msg = f"The NeoPixel worker exited with code {process.returncode}: {stderr.strip()}"
-            raise OutputError(msg)
+            raise RuntimeError(msg)

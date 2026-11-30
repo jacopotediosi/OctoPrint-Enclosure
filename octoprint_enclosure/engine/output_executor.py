@@ -301,7 +301,7 @@ class OutputExecutor:
         output = self._outputs.get(index_id)
         if not isinstance(output, Switchable):
             msg = "The output is not turned on and off directly"
-            raise OutputError(msg)
+            raise TypeError(msg)
         if setpoint is not None and not isinstance(setpoint, output.setpoint_class):
             msg = f"The setpoint must be a {output.setpoint_class.__name__}, not a {type(setpoint).__name__}"
             raise OutputError(msg)
