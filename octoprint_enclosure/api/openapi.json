@@ -679,16 +679,6 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "The action can't be run because of a configuration error.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
           }
         }
       }

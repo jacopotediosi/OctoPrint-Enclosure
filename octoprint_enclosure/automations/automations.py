@@ -113,7 +113,7 @@ class Automations:
                     )
 
     def get(self, index_id: int, automation_class: type[_AutomationT]) -> _AutomationT:
-        """Get an automation.
+        """Get an automation that is set up.
 
         Args:
             index_id (int): The id of the automation.
@@ -128,14 +128,16 @@ class Automations:
         """
         automation = self._automations.get(index_id)
 
+        if isinstance(automation, _InvalidAutomation):
+            raise AutomationError(automation.reason)
         if isinstance(automation, automation_class):
             return automation
 
-        reason = automation.reason if isinstance(automation, _InvalidAutomation) else "The automation is not set up"
-        raise AutomationError(reason)
+        msg = "The automation is not set up"
+        raise AutomationError(msg)
 
     def get_all(self, automation_class: type[_AutomationT], *, include_disabled: bool = False) -> list[_AutomationT]:
-        """Get all the automations having a certain class.
+        """Get the automations that are set up, having a certain class.
 
         Args:
             automation_class (type[_AutomationT]): The class the automations must be an instance of.
@@ -148,7 +150,9 @@ class Automations:
         return [
             automation
             for automation in self._automations.values()
-            if isinstance(automation, automation_class) and (include_disabled or automation.enabled)
+            if not isinstance(automation, _InvalidAutomation)
+            and isinstance(automation, automation_class)
+            and (include_disabled or automation.enabled)
         ]
 
     def get_triggered(self, event: AutomationEvent, automation_class: type[_AutomationT]) -> list[_AutomationT]:

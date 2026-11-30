@@ -29,7 +29,7 @@ from octoprint_enclosure.engine.control_loop.messages import (
     Tick,
     UpdateUi,
 )
-from octoprint_enclosure.inputs import Reading
+from octoprint_enclosure.inputs import Reading, SensorInputError
 from octoprint_enclosure.notifications import NotificationType
 
 from .automation_rules import AutomationRuleDecision
@@ -246,7 +246,7 @@ class Decisions:
         # Get the reading of the sensor
         try:
             reading = self._sensor_poller.get_reading(message.sensor_id)
-        except LookupError:
+        except SensorInputError:
             reading = Reading()
 
         # React to the reading
@@ -257,7 +257,7 @@ class Decisions:
 
         # Publish the reading on MQTT
         if reading.temperature is not None or reading.humidity is not None:
-            with contextlib.suppress(LookupError):
+            with contextlib.suppress(SensorInputError):
                 label = self._sensors.get(message.sensor_id).config.label
                 temperature_unit = self._settings.temperature_unit
                 temperature = (

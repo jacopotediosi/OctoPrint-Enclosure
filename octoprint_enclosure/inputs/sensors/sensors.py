@@ -7,7 +7,7 @@ from typing_extensions import override
 
 from octoprint_enclosure.inputs.config import InputType
 
-from .base import Sensor, SensorError, SensorInputConfig
+from .base import Sensor, SensorError, SensorInputConfig, SensorInputError
 from .dummy import DummySensor
 from .registry import SENSORS
 
@@ -27,16 +27,16 @@ class _InvalidSensor(Sensor[SensorInputConfig]):
 
     config_class = SensorInputConfig
 
-    _reason: str
+    reason: str
     """Why the sensor can't be set up."""
 
     def __init__(self, reason: str, config: SensorInputConfig, gpio: GpioBackend, logger: logging.Logger) -> None:
         super().__init__(config, gpio, logger)
-        self._reason = reason
+        self.reason = reason
 
     @override
     def read(self) -> Reading:
-        raise SensorError(self._reason)
+        raise SensorError(self.reason)
 
 
 class Sensors:
@@ -104,15 +104,15 @@ class Sensors:
         with self._lock:
             self._sensors = sensors
 
-    def get_all(self) -> dict[int, Sensor]:
-        """Get all sensors.
+    def get_all(self) -> list[Sensor]:
+        """Get the sensors of the inputs that are set up.
 
         Returns:
-            dict[int, Sensor]: All sensors, by the id of their input.
+            list[Sensor]: The sensors.
 
         """
         with self._lock:
-            return dict(self._sensors)
+            return [sensor for sensor in self._sensors.values() if not isinstance(sensor, _InvalidSensor)]
 
     def get_ids(self) -> set[int]:
         """Get the ids of the sensor inputs.
@@ -125,7 +125,7 @@ class Sensors:
             return set(self._sensors)
 
     def get(self, index_id: int) -> Sensor:
-        """Get the sensor of an input.
+        """Get the sensor of an input that is set up.
 
         Args:
             index_id (int): The id of the input.
@@ -134,18 +134,22 @@ class Sensors:
             Sensor: The sensor of the input.
 
         Raises:
-            LookupError: If the input has no sensor.
+            SensorInputError: If no sensor input is set up with that id.
 
         """
         with self._lock:
             sensor = self._sensors.get(index_id)
-        if sensor is None:
-            msg = f"Input {index_id} has no sensor"
-            raise LookupError(msg)
-        return sensor
+
+        if isinstance(sensor, _InvalidSensor):
+            raise SensorInputError(sensor.reason)
+        if sensor is not None:
+            return sensor
+
+        msg = "The sensor input is not set up"
+        raise SensorInputError(msg)
 
     def get_dummy(self, index_id: int) -> DummySensor:
-        """Get the dummy sensor of an input.
+        """Get the dummy sensor of an input that is set up.
 
         Args:
             index_id (int): The id of the input.
@@ -154,15 +158,15 @@ class Sensors:
             DummySensor: The dummy sensor of the input.
 
         Raises:
-            LookupError: If the input has no dummy sensor.
+            SensorInputError: If no sensor input with a dummy sensor is set up with that id.
 
         """
         sensor = self.get(index_id)
         if isinstance(sensor, DummySensor):
             return sensor
 
-        msg = f"Input {index_id} has no dummy sensor"
-        raise LookupError(msg)
+        msg = "The sensor input has no dummy sensor"
+        raise SensorInputError(msg)
 
     def create_unloaded(self, input_settings: dict) -> Sensor:
         """Create the sensor of an input from its settings, without loading it.
@@ -188,15 +192,15 @@ class Sensors:
 
     def setup_pins(self) -> None:
         """Set up the pins of the sensors."""
-        for index_id, sensor in self.get_all().items():
+        for sensor in self.get_all():
             try:
                 sensor.setup()
             except Exception:
-                self._logger.exception("Error setting up the pins of sensor %s", index_id)
+                self._logger.exception("Error setting up the pins of sensor %s", sensor.config.index_id)
 
     def clear(self) -> None:
         """Release the pins of the sensors."""
-        for pin in dict.fromkeys(pin for sensor in self.get_all().values() for pin in sensor.gpio_pins):
+        for pin in dict.fromkeys(pin for sensor in self.get_all() for pin in sensor.gpio_pins):
             try:
                 self._gpio.cleanup(pin)
             except Exception:

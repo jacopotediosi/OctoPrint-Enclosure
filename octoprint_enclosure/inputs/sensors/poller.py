@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from .base import Reading, SensorError
+from .base import Reading, SensorError, SensorInputError
 
 if TYPE_CHECKING:
     import logging
@@ -113,7 +113,7 @@ class SensorPoller:
 
         """
         self._sensors.load(inputs_settings)
-        sensors = self._sensors.get_all()
+        sensors = {sensor.config.index_id: sensor for sensor in self._sensors.get_all()}
 
         with self._lock:
             # Handle sensors gone or replaced
@@ -200,15 +200,15 @@ class SensorPoller:
                 still to come.
 
         Raises:
-            LookupError: If the input has no sensor.
+            SensorInputError: If no sensor input is set up with that id.
 
         """
         self._detect_stuck_sensors()
 
         with self._lock:
             if index_id not in self._polled:
-                msg = f"Input {index_id} has no sensor"
-                raise LookupError(msg)
+                msg = "The sensor input is not set up"
+                raise SensorInputError(msg)
             return self._get_reading(index_id, time.monotonic())
 
     def get_readings(self) -> dict[int, Reading]:

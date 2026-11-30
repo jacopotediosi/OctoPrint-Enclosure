@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, TypeVar, overload
 from typing_extensions import override
 
 from octoprint_enclosure.config import SensorInputId
+from octoprint_enclosure.inputs import SensorInputError
 
 from .base import Output, OutputError
 from .config import OutputConfig
@@ -280,7 +281,7 @@ class Outputs:
         for sensor_id in self._sensors.get_ids():
             try:
                 dummy = self._sensors.get_dummy(sensor_id)
-            except LookupError:
+            except SensorInputError:
                 continue
 
             dummy.is_heater_on = lambda: False
@@ -291,7 +292,7 @@ class Outputs:
         for thermostat in self.get_all(ThermostatOutput):
             try:
                 dummy = self._sensors.get_dummy(thermostat.config.linked_temp_sensor)
-            except LookupError:
+            except SensorInputError:
                 continue
 
             if thermostat.config.temp_ctr_type is ThermostatDeviceType.HEATER:

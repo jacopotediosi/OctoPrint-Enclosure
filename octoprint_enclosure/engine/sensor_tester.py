@@ -4,7 +4,7 @@ import threading
 import uuid
 from typing import TYPE_CHECKING
 
-from octoprint_enclosure.inputs.sensors.base import PinSensorConfig, SensorError
+from octoprint_enclosure.inputs.sensors.base import PinSensorConfig, SensorError, SensorInputError
 
 if TYPE_CHECKING:
     import logging
@@ -98,8 +98,8 @@ class SensorTester:
 
             # Refuse a GPIO pin used by another input or by an output, except by sensors that can share it
             sensors_sharing_pin_ids = {
-                input_id
-                for input_id, loaded_sensor in self._sensors.get_all().items()
+                loaded_sensor.config.index_id
+                for loaded_sensor in self._sensors.get_all()
                 if sensor.can_share_pin and type(loaded_sensor) is type(sensor)
             }
             pin_users = [
@@ -136,8 +136,8 @@ class SensorTester:
         ]
         # Sensors
         input_ids += [
-            input_id
-            for input_id, sensor in self._sensors.get_all().items()
+            sensor.config.index_id
+            for sensor in self._sensors.get_all()
             if isinstance(sensor.config, PinSensorConfig) and sensor.config.gpio_pin == pin
         ]
 
@@ -153,7 +153,10 @@ class SensorTester:
 
         try:
             # Use the already loaded sensor, if the settings match those of the test
-            loaded_sensor = self._sensors.get_all().get(index_id)
+            try:
+                loaded_sensor = self._sensors.get(index_id)
+            except SensorInputError:
+                loaded_sensor = None
             uses_loaded_sensor = loaded_sensor is not None and loaded_sensor.config == sensor.config
             if uses_loaded_sensor:
                 sensor = loaded_sensor
@@ -197,9 +200,7 @@ class SensorTester:
 
                 # Set up the pin again for the loaded sensors that use it, or release it if none does
                 loaded_sensors = [
-                    loaded_sensor
-                    for loaded_sensor in self._sensors.get_all().values()
-                    if pin in loaded_sensor.gpio_pins
+                    loaded_sensor for loaded_sensor in self._sensors.get_all() if pin in loaded_sensor.gpio_pins
                 ]
                 for loaded_sensor in loaded_sensors:
                     loaded_sensor.setup()

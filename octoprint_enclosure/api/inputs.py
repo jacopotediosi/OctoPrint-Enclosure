@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, ClassVar
 from flask import jsonify, make_response
 
 from octoprint_enclosure.engine import SensorTestRefusedError
-from octoprint_enclosure.inputs import GpioInputError, InputType, PullResistor, Reading
+from octoprint_enclosure.inputs import GpioInputError, InputType, PullResistor, Reading, SensorInputError
 from octoprint_enclosure.inputs.sensors.base import SensorType
 from octoprint_enclosure.permissions import PluginPermission
 
@@ -60,8 +60,8 @@ class InputResponse(ItemResponse):
 
         """
         inputs: list[InputResponse] = [
-            SensorInputResponse.from_sensor(sensor, readings.get(index_id, Reading()))
-            for index_id, sensor in sensors.get_all().items()
+            SensorInputResponse.from_sensor(sensor, readings.get(sensor.config.index_id, Reading()))
+            for sensor in sensors.get_all()
         ]
         inputs += [GpioInputResponse.from_gpio_input(gpio_input) for gpio_input in gpio_inputs.get_all()]
         return inputs
@@ -283,7 +283,7 @@ class InputsApi(BaseApi):
         """Get an input, with its state."""
         try:
             sensor = self._sensors.get(input_id)
-        except LookupError:
+        except SensorInputError:
             pass
         else:
             reading = self._sensor_poller.get_readings().get(input_id, Reading())

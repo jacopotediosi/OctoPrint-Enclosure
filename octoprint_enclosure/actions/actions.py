@@ -94,7 +94,7 @@ class Actions:
         self._actions = actions
 
     def get(self, index_id: int, action_class: type[_ActionT]) -> _ActionT:
-        """Get an action.
+        """Get an action that is set up.
 
         Args:
             index_id (int): The id of the action.
@@ -109,14 +109,16 @@ class Actions:
         """
         action = self._actions.get(index_id)
 
+        if isinstance(action, _InvalidAction):
+            raise ActionError(action.reason)
         if isinstance(action, action_class):
             return action
 
-        reason = action.reason if isinstance(action, _InvalidAction) else "The action is not set up"
-        raise ActionError(reason)
+        msg = "The action is not set up"
+        raise ActionError(msg)
 
     def get_all(self, action_class: type[_ActionT]) -> list[_ActionT]:
-        """Get all the actions having a certain class.
+        """Get the actions that are set up, having a certain class.
 
         Args:
             action_class (type[_ActionT]): The class the actions must be an instance of.
@@ -125,7 +127,11 @@ class Actions:
             list[_ActionT]: The actions.
 
         """
-        return [action for action in self._actions.values() if isinstance(action, action_class)]
+        return [
+            action
+            for action in self._actions.values()
+            if not isinstance(action, _InvalidAction) and isinstance(action, action_class)
+        ]
 
     def get_ids(self) -> set[int]:
         """Get the ids of the actions.

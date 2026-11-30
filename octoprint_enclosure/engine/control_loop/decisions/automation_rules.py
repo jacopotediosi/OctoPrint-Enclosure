@@ -20,7 +20,7 @@ from octoprint_enclosure.automations import (
     TemperatureTrigger,
 )
 from octoprint_enclosure.engine.control_loop.messages import RunAutomationRuleReactions
-from octoprint_enclosure.inputs import GpioInputError
+from octoprint_enclosure.inputs import GpioInputError, SensorInputError
 from octoprint_enclosure.notifications import NotificationType
 from octoprint_enclosure.outputs import OutputSetState
 
@@ -219,7 +219,7 @@ class AutomationRuleDecision(Decision):
         if not read_by_a_rule:
             return
 
-        with contextlib.suppress(LookupError):
+        with contextlib.suppress(SensorInputError):
             label = self._sensors.get(sensor_id).config.label
             self._notifications.send(
                 NotificationType.TEMPERATURE_ACTION,

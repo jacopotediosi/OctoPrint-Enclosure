@@ -82,10 +82,7 @@ class ActionsApi(BaseApi):
         "/actions/<int:action_id>/run",
         permission=PluginPermission.ACTIONS_RUN,
         responses={204: None},
-        errors={
-            404: "No action is set up with that id.",
-            409: "The action can't be run because of a configuration error.",
-        },
+        errors={404: "No action is set up with that id."},
     )
     def run_action(self, action_id: int) -> Response:
         """Run an action."""
@@ -94,9 +91,5 @@ class ActionsApi(BaseApi):
         except ActionError:
             return error_response(404, f"No action is set up with id {action_id}.")
 
-        try:
-            action.run()
-        except ActionError as error:
-            return error_response(409, f"Action {action_id} can't be run: {error}.")
-
+        action.run()
         return make_response("", 204)

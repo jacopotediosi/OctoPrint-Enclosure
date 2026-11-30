@@ -47,6 +47,10 @@ class SensorError(Exception):
     """Raised when a sensor can't be read, with the reason as message."""
 
 
+class SensorInputError(Exception):
+    """Raised when a sensor input can't be used, with the reason as message."""
+
+
 class SensorType(LabeledEnum):
     """The type of a temperature sensor."""
 

@@ -454,7 +454,7 @@ class EnclosurePlugin(
 
         """
         readings = self._sensor_poller.get_readings()
-        for sensor in self._sensors.get_all().values():
+        for sensor in self._sensors.get_all():
             config = sensor.config
             reading = readings.get(config.index_id)
             if reading is None:

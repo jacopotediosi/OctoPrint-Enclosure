@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from octoprint.events import Events
 
 from octoprint_enclosure.hardware import dummy_gpio, dummy_i2c
-from octoprint_enclosure.inputs import GpioInputError, PullResistor
+from octoprint_enclosure.inputs import GpioInputError, PullResistor, SensorInputError
 
 if TYPE_CHECKING:
     import logging
@@ -171,7 +171,7 @@ class EncDevHandler:
             self._printer.log_lines(f"I2C bus {bus}, address {address:#04x}, register {register}: {value}")
 
         # Sensors
-        for sensor in self._sensors.get_all().values():
+        for sensor in self._sensors.get_all():
             self._printer.log_lines(self._describe_sensor(sensor.config))
 
     ##########
@@ -264,7 +264,7 @@ class EncDevHandler:
 
         try:
             sensor = self._sensors.get_dummy(config.index_id)
-        except LookupError:
+        except SensorInputError:
             return f"{description}: not set up"
 
         state = " ".join(
@@ -280,8 +280,9 @@ class EncDevHandler:
     def _get_dummy_sensor(self, index_id: int) -> DummySensor:
         try:
             return self._sensors.get_dummy(index_id)
-        except LookupError as error:
-            raise _CommandError(str(error)) from error
+        except SensorInputError as error:
+            msg = f"Can't use sensor input {index_id}: {error}"
+            raise _CommandError(msg) from error
 
     def _get_pin_labels(self) -> dict[int, str]:
         labels: dict[int, list[str]] = {}
@@ -289,7 +290,7 @@ class EncDevHandler:
         for gpio_input in self._gpio_inputs.get_all():
             config = gpio_input.config
             labels.setdefault(config.gpio_pin, []).append(f"Input {config.index_id} ({config.label})")
-        for sensor in self._sensors.get_all().values():
+        for sensor in self._sensors.get_all():
             for pin in sensor.gpio_pins:
                 labels.setdefault(pin, []).append(f"Sensor {sensor.config.index_id} ({sensor.config.label})")
         for output in self._outputs.get_all():
