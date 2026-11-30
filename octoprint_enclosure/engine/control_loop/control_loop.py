@@ -30,14 +30,14 @@ if TYPE_CHECKING:
     from octoprint.printer import PrinterInterface
 
     from octoprint_enclosure.actions import Actions
-    from octoprint_enclosure.automations import AutomationEvent, Automations, OutputSetState
+    from octoprint_enclosure.automations import AutomationEvent, Automations
     from octoprint_enclosure.engine.output_executor import OutputExecutor
     from octoprint_enclosure.engine.scheduler import Scheduler
     from octoprint_enclosure.frontend import Frontend
     from octoprint_enclosure.inputs import GpioInputs, SensorPoller, Sensors
     from octoprint_enclosure.integrations import Mqtt
     from octoprint_enclosure.notifications import Notifications
-    from octoprint_enclosure.outputs import Outputs, Setpoint, Thermostat
+    from octoprint_enclosure.outputs import Outputs, OutputSetState, Setpoint, Thermostat
     from octoprint_enclosure.settings import Settings
 
     from .messages import Message

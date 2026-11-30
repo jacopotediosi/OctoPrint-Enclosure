@@ -13,7 +13,6 @@ from octoprint_enclosure.automations import (
     GpioInputTrigger,
     OctoprintEvent,
     OutputControlReaction,
-    OutputSetState,
     ReadingEvent,
     RuleAutomation,
     RuleTiming,
@@ -23,6 +22,7 @@ from octoprint_enclosure.automations import (
 from octoprint_enclosure.engine.control_loop.messages import RunAutomationRuleReactions
 from octoprint_enclosure.inputs import GpioInputError
 from octoprint_enclosure.notifications import NotificationType
+from octoprint_enclosure.outputs import OutputSetState
 
 from .base import Decision
 

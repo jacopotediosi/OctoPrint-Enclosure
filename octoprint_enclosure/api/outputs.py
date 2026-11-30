@@ -5,8 +5,15 @@ from typing import TYPE_CHECKING, ClassVar, Optional
 
 from typing_extensions import assert_never
 
-from octoprint_enclosure.automations import OutputSetState
-from octoprint_enclosure.outputs import ColorOutput, Output, OutputError, PwmOutput, RegularOutput, ThermostatOutput
+from octoprint_enclosure.outputs import (
+    ColorOutput,
+    Output,
+    OutputError,
+    OutputSetState,
+    PwmOutput,
+    RegularOutput,
+    ThermostatOutput,
+)
 from octoprint_enclosure.outputs.registry import OUTPUTS
 from octoprint_enclosure.permissions import PluginPermission
 from octoprint_enclosure.utils import MeasurementType, Rgb, format_hex_color

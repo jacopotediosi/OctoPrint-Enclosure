@@ -1,4 +1,4 @@
-from .base import Output, OutputError, Switchable
+from .base import Output, OutputError, OutputSetState, Switchable
 from .color import ColorOutput, ColorSetpoint
 from .config import OutputType
 from .ledstrip import LedstripOutput
@@ -18,6 +18,7 @@ __all__ = [
     "NeopixelIndirectOutput",
     "Output",
     "OutputError",
+    "OutputSetState",
     "OutputSetpointConfig",
     "OutputType",
     "Outputs",

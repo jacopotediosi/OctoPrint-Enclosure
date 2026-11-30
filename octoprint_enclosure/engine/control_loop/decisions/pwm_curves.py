@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import override
 
-from octoprint_enclosure.automations import OutputSetState, PwmTemperatureLinkedAutomation, ReadingEvent
-from octoprint_enclosure.outputs import PwmSetpoint
+from octoprint_enclosure.automations import PwmTemperatureLinkedAutomation, ReadingEvent
+from octoprint_enclosure.outputs import OutputSetState, PwmSetpoint
 
 from .base import Decision
 

@@ -4,11 +4,11 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import assert_never
 
-from octoprint_enclosure.automations import OutputSetState
 from octoprint_enclosure.outputs import (
     ColorOutput,
     ColorSetpoint,
     OutputError,
+    OutputSetState,
     PwmOutput,
     PwmSetpoint,
     RegularOutput,

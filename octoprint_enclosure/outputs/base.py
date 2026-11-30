@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 
 from typing_extensions import Protocol, runtime_checkable
 
+from octoprint_enclosure.utils import N_, LabeledEnum, LabeledValue
+
 from .config import OutputConfig
 from .setpoint import Setpoint
 
@@ -20,6 +22,14 @@ _SetpointT = TypeVar("_SetpointT", bound=Setpoint)
 
 class OutputError(Exception):
     """Raised when an output can't be used, with the reason as message."""
+
+
+class OutputSetState(LabeledEnum):
+    """What to do with an output."""
+
+    ON = LabeledValue(value="on", label=N_("On"))
+    OFF = LabeledValue(value="off", label=N_("Off"))
+    TOGGLE = LabeledValue(value="toggle", label=N_("Toggle"))
 
 
 @runtime_checkable

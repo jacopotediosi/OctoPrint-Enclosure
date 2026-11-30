@@ -4,18 +4,10 @@ from dataclasses import dataclass
 from typing import Any, ClassVar, Mapping, Sequence
 
 from octoprint_enclosure.config import OutputId, config_field
-from octoprint_enclosure.outputs import OutputSetpointConfig
-from octoprint_enclosure.utils import N_, LabeledEnum, LabeledValue
+from octoprint_enclosure.outputs import OutputSetpointConfig, OutputSetState
+from octoprint_enclosure.utils import N_
 
 from .base import Reaction, ReactionConfig
-
-
-class OutputSetState(LabeledEnum):
-    """What to do with an output."""
-
-    ON = LabeledValue(value="on", label=N_("On"))
-    OFF = LabeledValue(value="off", label=N_("Off"))
-    TOGGLE = LabeledValue(value="toggle", label=N_("Toggle"))
 
 
 @dataclass(frozen=True)

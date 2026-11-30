@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import override
 
-from octoprint_enclosure.automations import AutomationError, OutputSetState, ToggleTimerAutomation
+from octoprint_enclosure.automations import AutomationError, ToggleTimerAutomation
 from octoprint_enclosure.engine.control_loop.messages import SwitchToggleTimerOutput
+from octoprint_enclosure.outputs import OutputSetState
 
 from .base import Decision
 

@@ -4,8 +4,13 @@ import logging
 from dataclasses import fields
 from typing import TYPE_CHECKING
 
-from octoprint_enclosure.automations import OutputSetState
-from octoprint_enclosure.outputs import OutputError, OutputSetpointConfig, ThermostatOutput, ThermostatSetpoint
+from octoprint_enclosure.outputs import (
+    OutputError,
+    OutputSetpointConfig,
+    OutputSetState,
+    ThermostatOutput,
+    ThermostatSetpoint,
+)
 
 if TYPE_CHECKING:
     from octoprint_enclosure.engine.control_loop.thermostats import Thermostats

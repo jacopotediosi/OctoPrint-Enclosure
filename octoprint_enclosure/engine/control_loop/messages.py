@@ -8,11 +8,10 @@ if TYPE_CHECKING:
 
     from octoprint_enclosure.automations import (
         AutomationEvent,
-        OutputSetState,
         RuleAutomation,
         ToggleTimerAutomation,
     )
-    from octoprint_enclosure.outputs import Setpoint
+    from octoprint_enclosure.outputs import OutputSetState, Setpoint
 
 
 class Message:
