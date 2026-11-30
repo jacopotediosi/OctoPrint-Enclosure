@@ -18,7 +18,7 @@ from octoprint_enclosure.api.api import OPENAPI_PATH, Api
 from octoprint_enclosure.api.bodies import JSON_TYPES, Body
 from octoprint_enclosure.api.responses import ErrorResponse
 from octoprint_enclosure.api.routes import ROUTES
-from octoprint_enclosure.permissions import PluginPermission, get_additional_permissions
+from octoprint_enclosure.permissions import PluginPermission
 
 if typing.TYPE_CHECKING:
     from _typeshed import DataclassInstance
@@ -167,10 +167,10 @@ class OpenApiDocument:
             "| Permission | Key | Description | Default groups |",
             "|---|---|---|---|",
         ]
-        for permission in get_additional_permissions():
-            groups = ", ".join(f"`{group}`" for group in permission["default_groups"])
-            key = f"`{PluginPermission(permission['key']).octoprint_key}`"
-            permission_table.append(f"| {permission['name']} | {key} | {permission['description']} | {groups} |")
+        for permission in PluginPermission:
+            groups = ", ".join(f"`{group}`" for group in permission.default_groups)
+            key = f"`{permission.octoprint_key}`"
+            permission_table.append(f"| {permission.label} | {key} | {permission.description} | {groups} |")
 
         paragraphs = [
             f"The API is located at `<OctoPrint URL>/plugin/{PLUGIN_IDENTIFIER}`.",
@@ -202,13 +202,9 @@ class OpenApiDocument:
         return "\n\n".join(paragraphs)
 
     def _operation(self, route: Route, operation_id: str, tag: dict[str, object]) -> dict[str, object]:
-        (permission,) = (
-            definition for definition in get_additional_permissions() if definition["key"] == route.permission.value
-        )
-
         # The first line of the docstring of the method is the summary, the rest opens the description
         summary, _, details = (inspect.getdoc(route.function) or "").partition("\n\n")
-        description = f'Needs the "{permission["name"]}" permission.'
+        description = f'Needs the "{route.permission.label}" permission.'
         if details:
             description = f"{details}\n\n{description}"
 

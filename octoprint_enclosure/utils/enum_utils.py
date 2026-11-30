@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +24,8 @@ class LabeledValue:
 class LabeledEnum(Enum):
     """An enumeration whose members have a label, besides their value.
 
+    A member written with a subclass of LabeledValue also gets the other fields of the subclass as attributes.
+
     Examples:
         >>> class Edge(LabeledEnum):
         ...     RISE = LabeledValue(value="rise", label="Rise")
@@ -44,7 +46,7 @@ class LabeledEnum(Enum):
         """Create a member.
 
         Args:
-            labeled_value (LabeledValue): The value and the label of the member.
+            labeled_value (LabeledValue): The value and the label of the member, and the other fields of a subclass.
 
         Returns:
             Self: The member.
@@ -52,7 +54,9 @@ class LabeledEnum(Enum):
         """
         member = object.__new__(cls)
         member._value_ = labeled_value.value
-        member.label = labeled_value.label
+        for field in fields(labeled_value):
+            if field.name != "value":
+                setattr(member, field.name, getattr(labeled_value, field.name))
         return member
 
 

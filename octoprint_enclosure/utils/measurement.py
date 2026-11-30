@@ -2,13 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING
 
 from .enum_utils import LabeledEnum, LabeledValue
 from .translation_utils import N_
-
-if TYPE_CHECKING:
-    from typing_extensions import Self
 
 
 class MeasurementType(Enum):
@@ -49,24 +45,6 @@ class TemperatureUnit(LabeledEnum):
 
     offset: float
     """The temperature that 0 °C is in the unit."""
-
-    def __new__(cls, unit_value: TemperatureUnitValue) -> Self:
-        """Create a member.
-
-        Args:
-            unit_value (TemperatureUnitValue): The value, the label, the symbol and the conversion of the member.
-
-        Returns:
-            Self: The member.
-
-        """
-        member = object.__new__(cls)
-        member._value_ = unit_value.value
-        member.label = unit_value.label
-        member.symbol = unit_value.symbol
-        member.scale = unit_value.scale
-        member.offset = unit_value.offset
-        return member
 
     def from_celsius(self, celsius: float) -> float:
         """Convert a temperature from the plugin base unit, Celsius, to this unit.
