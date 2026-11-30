@@ -12,6 +12,11 @@ _ConfigT = TypeVar("_ConfigT", bound=BaseConfig)
 
 
 @dataclass(frozen=True)
+class Setpoint(BaseConfig):
+    """The setpoint an output is turned on to."""
+
+
+@dataclass(frozen=True)
 class OutputSetpointConfig(BaseConfig):
     """The setpoint of any output: one field for each field of the setpoints of the outputs.
 
@@ -73,7 +78,7 @@ class OutputSetpointConfig(BaseConfig):
 def config_with_setpoint_from_settings(
     config_class: type[_ConfigT],
     settings: dict,
-    setpoint_classes: Mapping[int, type[BaseConfig]],
+    setpoint_classes: Mapping[int, type[Setpoint]],
 ) -> _ConfigT:
     """Read a configuration from settings, with the setpoint of the output it names.
 
@@ -83,7 +88,7 @@ def config_with_setpoint_from_settings(
     Args:
         config_class (type[_ConfigT]): The dataclass of the configuration.
         settings (dict): The settings to read.
-        setpoint_classes (Mapping[int, type[BaseConfig]]): The class of the setpoint of each output, by the id of the
+        setpoint_classes (Mapping[int, type[Setpoint]]): The class of the setpoint of each output, by the id of the
             output.
 
     Returns:

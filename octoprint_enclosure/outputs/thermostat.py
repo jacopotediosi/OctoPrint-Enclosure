@@ -6,10 +6,11 @@ from typing import TYPE_CHECKING, Optional
 
 from typing_extensions import override
 
-from octoprint_enclosure.config import BaseConfig, SensorInputId, config_field
+from octoprint_enclosure.config import SensorInputId, config_field
 from octoprint_enclosure.utils import N_, LabeledEnum, LabeledValue, MeasurementType
 
 from .base import Output
+from .setpoint import Setpoint
 from .switch import Switch, SwitchConfig
 
 if TYPE_CHECKING:
@@ -73,7 +74,7 @@ class ThermostatConfig(SwitchConfig):
 
 
 @dataclass(frozen=True)
-class ThermostatSetpoint(BaseConfig):
+class ThermostatSetpoint(Setpoint):
     """The setpoint a thermostat is turned on to."""
 
     target: float = config_field()
@@ -139,10 +140,6 @@ class ThermostatOutput(Output[ThermostatConfig, ThermostatSetpoint]):
 
         """
         self.switch.set(on=False)
-
-    @override
-    def run_enc_command(self, command: str) -> None:
-        return None
 
 
 class ThermostatStatus(Enum):

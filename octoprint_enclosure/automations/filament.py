@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
     from typing_extensions import Self
 
-    from octoprint_enclosure.config import BaseConfig
+    from octoprint_enclosure.outputs import Setpoint
 
 
 MIN_PRESENCE_SECONDS = 90
@@ -82,7 +82,7 @@ class FilamentAutomation(Automation[FilamentConfig]):
         cls,
         settings: dict,
         logger: logging.Logger,
-        setpoint_classes: Mapping[int, type[BaseConfig]],
+        setpoint_classes: Mapping[int, type[Setpoint]],
     ) -> Self:
         config = FilamentConfig.from_settings(settings)
         return cls(config, GpioInputTrigger(config), logger)

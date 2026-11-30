@@ -15,6 +15,8 @@ if TYPE_CHECKING:
 
     from typing_extensions import Self
 
+    from octoprint_enclosure.outputs import Setpoint
+
     from .conditions import Condition
     from .conditions_state import ConditionsState
     from .triggers.base import Trigger
@@ -178,14 +180,14 @@ class Automation(Generic[_ConfigT]):
         cls,
         settings: dict,
         logger: logging.Logger,
-        setpoint_classes: Mapping[int, type[BaseConfig]],
+        setpoint_classes: Mapping[int, type[Setpoint]],
     ) -> Self:
         """Create the automation from its settings.
 
         Args:
             settings (dict): The settings of the automation.
             logger (logging.Logger): The logger to write to.
-            setpoint_classes (Mapping[int, type[BaseConfig]]): The class of the setpoint of each output, by the id of
+            setpoint_classes (Mapping[int, type[Setpoint]]): The class of the setpoint of each output, by the id of
                 the output.
 
         Returns:

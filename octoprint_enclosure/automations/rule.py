@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from typing_extensions import Self
 
     from octoprint_enclosure.config import BaseConfig
+    from octoprint_enclosure.outputs import Setpoint
 
     from .conditions import Condition
     from .reactions.base import Reaction
@@ -163,7 +164,7 @@ class RuleAutomation(Automation[RuleConfig]):
         cls,
         settings: dict,
         logger: logging.Logger,
-        setpoint_classes: Mapping[int, type[BaseConfig]],
+        setpoint_classes: Mapping[int, type[Setpoint]],
     ) -> Self:
         config = RuleConfig.from_settings(settings)
 

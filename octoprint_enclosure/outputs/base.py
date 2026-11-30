@@ -6,9 +6,8 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 
 from typing_extensions import Protocol, runtime_checkable
 
-from octoprint_enclosure.config import BaseConfig
-
 from .config import OutputConfig
+from .setpoint import Setpoint
 
 if TYPE_CHECKING:
     import logging
@@ -16,7 +15,7 @@ if TYPE_CHECKING:
     from octoprint_enclosure.hardware import GpioBackend, I2cBackend
 
 _ConfigT = TypeVar("_ConfigT", bound=OutputConfig)
-_SetpointT = TypeVar("_SetpointT", bound=BaseConfig)
+_SetpointT = TypeVar("_SetpointT", bound=Setpoint)
 
 
 class OutputError(Exception):
@@ -158,20 +157,5 @@ class Output(ABC, Generic[_ConfigT, _SetpointT]):
 
         Raises:
             Exception: If the output can't be written.
-
-        """
-
-    @abstractmethod
-    def run_enc_command(self, command: str) -> str | None:
-        """Apply an ENC command to the output.
-
-        Args:
-            command (str): The G-code line of the ENC command.
-
-        Returns:
-            str | None: The reply to write in the terminal, or None if the output has no ENC command.
-
-        Raises:
-            Exception: If the command can't be applied.
 
         """

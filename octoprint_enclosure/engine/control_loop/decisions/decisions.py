@@ -18,17 +18,16 @@ from octoprint_enclosure.automations import (
     ReadingEvent,
 )
 from octoprint_enclosure.engine.control_loop.messages import (
+    ControlOutput,
     NewReading,
     RunAutomationRuleReactions,
     SensorFailed,
     SetAutomationEnabled,
-    SetThermostatTarget,
     SettingsLoaded,
     Started,
     SwitchToggleTimerOutput,
     Tick,
     UpdateUi,
-    WaitForThermostatTarget,
 )
 from octoprint_enclosure.inputs import Reading
 from octoprint_enclosure.notifications import NotificationType
@@ -84,6 +83,7 @@ class Decisions:
     _conditions_state: ConditionsState
     """The current state of the things that the automation conditions check."""
 
+    _output_control: OutputControl
     _thermostat_decision: ThermostatDecision
     _pwm_curve_decision: PwmCurveDecision
     _toggle_timer_decision: ToggleTimerDecision
@@ -157,7 +157,7 @@ class Decisions:
             thermostats,
             self._get_child_logger(ThermostatDecision),
         )
-        output_control = OutputControl(
+        self._output_control = OutputControl(
             outputs,
             output_executor,
             thermostats,
@@ -166,13 +166,13 @@ class Decisions:
         )
         self._pwm_curve_decision = PwmCurveDecision(
             automations,
-            output_executor,
+            self._output_control,
             self._get_child_logger(PwmCurveDecision),
         )
         self._toggle_timer_decision = ToggleTimerDecision(
             automations,
             scheduler,
-            output_control,
+            self._output_control,
             put,
             self._get_child_logger(ToggleTimerDecision),
         )
@@ -192,7 +192,7 @@ class Decisions:
             scheduler,
             notifications,
             settings,
-            output_control,
+            self._output_control,
             put,
             self._get_child_logger(AutomationRuleDecision),
         )
@@ -212,8 +212,7 @@ class Decisions:
             GpioEdgeEvent: self._react,
             OctoprintEvent: self._handle_octoprint_event,
             Tick: self._handle_tick,
-            SetThermostatTarget: self._handle_set_thermostat_target,
-            WaitForThermostatTarget: self._handle_wait_for_thermostat_target,
+            ControlOutput: self._handle_control_output,
             SetAutomationEnabled: self._handle_set_automation_enabled,
             RunAutomationRuleReactions: self._handle_run_automation_rule_reactions,
             SwitchToggleTimerOutput: self._handle_switch_toggle_timer_output,
@@ -306,15 +305,14 @@ class Decisions:
     def _handle_tick(self, _message: Tick) -> None:
         self._decide()
 
-    def _handle_set_thermostat_target(self, message: SetThermostatTarget) -> None:
+    def _handle_control_output(self, message: ControlOutput) -> None:
         try:
-            self._thermostat_decision.set_target(message.index_id, message.target, message.origin)
+            self._output_control.control(message.index_id, message.state, message.setpoint, message.origin)
+            if message.resume_print_at_target:
+                self._thermostat_decision.wait_for_target(message.index_id)
         finally:
             if message.done is not None:
                 self._output_executor.run_after_commands(message.done.set)
-
-    def _handle_wait_for_thermostat_target(self, message: WaitForThermostatTarget) -> None:
-        self._thermostat_decision.wait_for_target(message.index_id)
 
     def _handle_set_automation_enabled(self, message: SetAutomationEnabled) -> None:
         try:

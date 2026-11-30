@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
     from typing_extensions import Self
 
+    from octoprint_enclosure.outputs import Setpoint
+
 
 class ReactionType(LabeledEnum):
     """The type of an automation reaction."""
@@ -55,13 +57,13 @@ class Reaction(Generic[_ConfigT]):
     def from_settings(
         cls,
         settings: dict,
-        setpoint_classes: Mapping[int, type[BaseConfig]],
+        setpoint_classes: Mapping[int, type[Setpoint]],
     ) -> Self:
         """Create the reaction from the settings of its automation.
 
         Args:
             settings (dict): The settings of the automation.
-            setpoint_classes (Mapping[int, type[BaseConfig]]): The class of the setpoint of each output, by the id of
+            setpoint_classes (Mapping[int, type[Setpoint]]): The class of the setpoint of each output, by the id of
                 the output.
 
         Returns:

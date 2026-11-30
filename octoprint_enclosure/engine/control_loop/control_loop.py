@@ -10,16 +10,15 @@ from octoprint_enclosure.automations import GpioEdgeEvent, OctoprintEvent
 
 from .decisions import Decisions
 from .messages import (
+    ControlOutput,
     NewReading,
     SensorFailed,
     SetAutomationEnabled,
-    SetThermostatTarget,
     SettingsLoaded,
     Started,
     Stop,
     Tick,
     UpdateUi,
-    WaitForThermostatTarget,
 )
 from .thermostats import Thermostats
 
@@ -31,14 +30,14 @@ if TYPE_CHECKING:
     from octoprint.printer import PrinterInterface
 
     from octoprint_enclosure.actions import Actions
-    from octoprint_enclosure.automations import AutomationEvent, Automations
+    from octoprint_enclosure.automations import AutomationEvent, Automations, OutputSetState
     from octoprint_enclosure.engine.output_executor import OutputExecutor
     from octoprint_enclosure.engine.scheduler import Scheduler
     from octoprint_enclosure.frontend import Frontend
     from octoprint_enclosure.inputs import GpioInputs, SensorPoller, Sensors
     from octoprint_enclosure.integrations import Mqtt
     from octoprint_enclosure.notifications import Notifications
-    from octoprint_enclosure.outputs import Outputs, Thermostat
+    from octoprint_enclosure.outputs import Outputs, Setpoint, Thermostat
     from octoprint_enclosure.settings import Settings
 
     from .messages import Message
@@ -53,7 +52,6 @@ WAIT_TIMEOUT_SECONDS = 5
 class ControlLoop:
     """Takes the decisions of the plugin on its own thread, e.g. what the outputs do, and when the automations act."""
 
-    _printer: PrinterInterface
     _logger: logging.Logger
 
     _queue: queue.Queue[Message | AutomationEvent]
@@ -103,7 +101,6 @@ class ControlLoop:
             logger (logging.Logger): The logger to write to.
 
         """
-        self._printer = printer
         self._logger = logger.getChild("ControlLoop")
 
         self._queue = queue.Queue()
@@ -184,20 +181,33 @@ class ControlLoop:
         """Take the decisions again after new settings were loaded."""
         self._put(SettingsLoaded())
 
-    def set_thermostat_target(self, index_id: int, target: float | None, *, origin: str, wait: bool = False) -> None:
-        """Set the target of a thermostat, and take the decisions regarding it.
+    def control_output(
+        self,
+        index_id: int,
+        state: OutputSetState,
+        setpoint: Setpoint | None,
+        *,
+        origin: str,
+        resume_print_at_target: bool = False,
+        wait: bool = False,
+    ) -> None:
+        """Turn an output on or off, or toggle it.
 
         Args:
-            index_id (int): The id of the thermostat.
-            target (float | None): The target temperature or humidity, or None to turn the thermostat off.
+            index_id (int): The id of the output.
+            state (OutputSetState): What to do with the output.
+            setpoint (Setpoint | None): The setpoint the output is turned on to, of the class of the output, or
+                None if it is turned off.
             origin (str): Who asks for it, e.g. "API", "ENC", etc.
-            wait (bool): Whether to wait until the target is applied and the device of the thermostat is switched.
+            resume_print_at_target (bool): Whether the print must be resumed once the thermostat of the output
+                reaches its target.
+            wait (bool): Whether to wait until the output is controlled.
 
         """
         done = threading.Event() if wait else None
-        self._put(SetThermostatTarget(index_id, target, origin, done))
+        self._put(ControlOutput(index_id, state, setpoint, origin, resume_print_at_target, done))
         if done is not None and not done.wait(WAIT_TIMEOUT_SECONDS):
-            self._logger.warning("Target of thermostat %s not applied after %s s", index_id, WAIT_TIMEOUT_SECONDS)
+            self._logger.warning("Output %s not controlled after %s s", index_id, WAIT_TIMEOUT_SECONDS)
 
     def get_thermostats(self) -> dict[int, Thermostat]:
         """Get the thermostats.
@@ -207,20 +217,6 @@ class ControlLoop:
 
         """
         return self._thermostats.get_all()
-
-    def pause_print_until_thermostat_target(self, index_id: int) -> None:
-        """Pause the print, if one is running, until a thermostat reaches its target.
-
-        Args:
-            index_id (int): The id of the thermostat the print has to wait for.
-
-        """
-        if not self._printer.is_printing():
-            return
-
-        self._printer.pause_print()
-        self._logger.info("Paused the print: waiting for thermostat %s to reach its target", index_id)
-        self._put(WaitForThermostatTarget(index_id))
 
     def set_automation_enabled(self, index_id: int, *, enabled: bool, wait: bool = False) -> None:
         """Enable or disable an automation, and take the decisions again.

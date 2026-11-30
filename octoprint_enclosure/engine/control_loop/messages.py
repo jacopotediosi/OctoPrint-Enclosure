@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import threading
 
-    from octoprint_enclosure.automations import AutomationEvent, RuleAutomation, ToggleTimerAutomation
+    from octoprint_enclosure.automations import (
+        AutomationEvent,
+        OutputSetState,
+        RuleAutomation,
+        ToggleTimerAutomation,
+    )
+    from octoprint_enclosure.outputs import Setpoint
 
 
 class Message:
@@ -60,29 +66,26 @@ class Stop(Message):
 
 
 @dataclass(frozen=True)
-class SetThermostatTarget(Message):
-    """The target of a thermostat must be set."""
+class ControlOutput(Message):
+    """An output must be turned on or off, or toggled."""
 
     index_id: int
-    """The id of the thermostat."""
+    """The id of the output."""
 
-    target: float | None
-    """The target temperature or humidity, or None to turn the thermostat off."""
+    state: OutputSetState
+    """What to do with the output."""
+
+    setpoint: Setpoint | None
+    """The setpoint the output must be turned on to, of the class of the output, or None if it must be turned off."""
 
     origin: str
     """Who asks for it, e.g. "API", "ENC", etc."""
 
+    resume_print_at_target: bool = False
+    """Whether the print must be resumed once the thermostat of the output reaches its target."""
+
     done: threading.Event | None = None
-    """Set once the target is applied and the device of the thermostat is switched, or None if nobody waits for
-    it."""
-
-
-@dataclass(frozen=True)
-class WaitForThermostatTarget(Message):
-    """The paused print must wait until a thermostat reaches its target."""
-
-    index_id: int
-    """The id of the thermostat that must reach its target."""
+    """Set once the output is controlled, or None if nobody waits for it."""
 
 
 @dataclass(frozen=True)

@@ -7,7 +7,7 @@ from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from typing import TYPE_CHECKING, TypeVar
 
-from octoprint_enclosure.outputs import Output, OutputError, Switchable, ThermostatOutput
+from octoprint_enclosure.outputs import OutputError, Switchable, ThermostatOutput
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -15,9 +15,8 @@ if TYPE_CHECKING:
 
     from typing_extensions import Protocol
 
-    from octoprint_enclosure.config import BaseConfig
     from octoprint_enclosure.frontend import Frontend
-    from octoprint_enclosure.outputs import Outputs
+    from octoprint_enclosure.outputs import Outputs, Setpoint
 
 _T = TypeVar("_T")
 _T_co = TypeVar("_T_co", covariant=True)
@@ -108,19 +107,14 @@ class OutputExecutor:
             except Exception:
                 self._logger.exception("Error loading the outputs")
 
-            self._on_states = {}
-            for output in self._outputs.get_all(Output):
-                try:
-                    self._on_states[output.config.index_id] = output.is_on()
-                except OutputError:
-                    continue
+            self._on_states = {output.config.index_id: output.is_on() for output in self._outputs.get_all()}
 
         self._submit(load_outputs, wait=wait)
 
     def turn_on(
         self,
         index_id: int,
-        setpoint: BaseConfig,
+        setpoint: Setpoint,
         *,
         origin: str,
         log_level: int = logging.INFO,
@@ -130,7 +124,7 @@ class OutputExecutor:
 
         Args:
             index_id (int): The id of the output.
-            setpoint (BaseConfig): The setpoint the output is turned on to.
+            setpoint (Setpoint): The setpoint the output is turned on to.
             origin (str): Who asks for it, e.g. "automation 40", "API", etc.
             log_level (int): The level at which the change of the output is logged.
             wait (bool): Whether to wait for the write, up to the command timeout.
@@ -200,7 +194,7 @@ class OutputExecutor:
     def toggle(
         self,
         index_id: int,
-        setpoint: BaseConfig,
+        setpoint: Setpoint,
         *,
         origin: str,
         log_level: int = logging.INFO,
@@ -210,7 +204,7 @@ class OutputExecutor:
 
         Args:
             index_id (int): The id of the output.
-            setpoint (BaseConfig): The setpoint the output is turned on to.
+            setpoint (Setpoint): The setpoint the output is turned on to.
             origin (str): Who asks for it, e.g. "automation 40", "API", etc.
             log_level (int): The level at which the change of the output is logged.
             wait (bool): Whether to wait for the toggle, up to the command timeout.
@@ -274,44 +268,6 @@ class OutputExecutor:
 
         self._submit(switch_thermostat, wait=wait)
 
-    def run_enc_command(self, index_id: int, gcode: str, *, origin: str, wait: bool = False) -> str | None:
-        """Apply an ENC command to an output.
-
-        Args:
-            index_id (int): The id of the output.
-            gcode (str): The G-code line of the ENC command.
-            origin (str): Who asks for it, e.g. "ENC".
-            wait (bool): Whether to wait for the reply, up to the command timeout.
-
-        Returns:
-            str | None: The reply to write in the terminal, or None without waiting, on a timeout, if the command
-                couldn't be applied or if no output with that id supports an ENC command.
-
-        """
-
-        def run_enc_command() -> str | None:
-            try:
-                reply = self._outputs.run_enc_command(index_id, gcode)
-            except OutputError as error:
-                self._logger.debug("Can't run ENC command %s: %s", gcode, error)
-                return None
-            except ValueError as error:
-                self._logger.warning("Can't run ENC command %s: %s", gcode, error)
-                return None
-            except Exception:
-                self._logger.exception("Error running ENC command: %s", gcode)
-                return None
-
-            if reply is not None:
-                is_on = self._outputs.get(index_id, Output).is_on()
-                if is_on is not None:
-                    self._log_state_change(index_id, origin, logging.INFO, on=is_on)
-                self._queue_update_ui_outputs()
-
-            return reply
-
-        return self._submit(run_enc_command, wait=wait)
-
     def shutdown(self) -> None:
         """Turn every output off and stop executing.
 
@@ -341,8 +297,8 @@ class OutputExecutor:
 
         self._submit(run_after_commands, wait=False)
 
-    def _get_switchable(self, index_id: int, setpoint: BaseConfig | None = None) -> Switchable:
-        output = self._outputs.get(index_id, Output)
+    def _get_switchable(self, index_id: int, setpoint: Setpoint | None = None) -> Switchable:
+        output = self._outputs.get(index_id)
         if not isinstance(output, Switchable):
             msg = "The output is not turned on and off directly"
             raise OutputError(msg)
@@ -396,7 +352,7 @@ class OutputExecutor:
 
             # Turn every output off and end the thread when the executor is shut down
             if isinstance(item, _Shutdown):
-                for output in self._outputs.get_all(Output):
+                for output in self._outputs.get_all():
                     try:
                         output.turn_off()
                     except OutputError as error:

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import override
 
-from octoprint_enclosure.automations import PwmTemperatureLinkedAutomation, ReadingEvent
+from octoprint_enclosure.automations import OutputSetState, PwmTemperatureLinkedAutomation, ReadingEvent
 from octoprint_enclosure.outputs import PwmSetpoint
 
 from .base import Decision
@@ -14,8 +14,9 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from octoprint_enclosure.automations import AutomationEvent, Automations, ConditionsState
-    from octoprint_enclosure.engine.output_executor import OutputExecutor
     from octoprint_enclosure.inputs import Reading
+
+    from .output_control import OutputControl
 
 
 class PwmCurveDecision(Decision):
@@ -25,20 +26,20 @@ class PwmCurveDecision(Decision):
     """
 
     _automations: Automations
-    _output_executor: OutputExecutor
+    _output_control: OutputControl
     _logger: logging.Logger
 
-    def __init__(self, automations: Automations, output_executor: OutputExecutor, logger: logging.Logger) -> None:
+    def __init__(self, automations: Automations, output_control: OutputControl, logger: logging.Logger) -> None:
         """Set up the decision regarding the PWM curves automations.
 
         Args:
             automations (Automations): The automations.
-            output_executor (OutputExecutor): The executor of the commands to the outputs.
+            output_control (OutputControl): The control of the outputs.
             logger (logging.Logger): The logger to write to.
 
         """
         self._automations = automations
-        self._output_executor = output_executor
+        self._output_control = output_control
         self._logger = logger
 
     @override
@@ -81,10 +82,11 @@ class PwmCurveDecision(Decision):
             index_id = automation.config.index_id
             if not automation.is_running:
                 self._logger.info("Automation %s started controlling output %s", index_id, output_id)
-            self._output_executor.turn_on(
+            self._output_control.control(
                 output_id,
+                OutputSetState.ON,
                 PwmSetpoint(duty_cycle),
-                origin=f"automation {index_id}",
+                f"automation {index_id}",
                 log_level=logging.DEBUG,
             )
             automation.start()
@@ -94,5 +96,11 @@ class PwmCurveDecision(Decision):
         output_id = automation.config.output
 
         self._logger.info("Automation %s stopped controlling output %s: turning it off", index_id, output_id)
-        self._output_executor.turn_off(output_id, origin=f"automation {index_id}", log_level=logging.DEBUG)
+        self._output_control.control(
+            output_id,
+            OutputSetState.OFF,
+            None,
+            f"automation {index_id}",
+            log_level=logging.DEBUG,
+        )
         automation.stop()

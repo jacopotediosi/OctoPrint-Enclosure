@@ -5,10 +5,8 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import override
 
-from octoprint_enclosure.config import BaseConfig
-from octoprint_enclosure.utils import parse_gcode_params
-
 from .base import Output
+from .setpoint import Setpoint
 from .switch import Switch, SwitchConfig
 
 if TYPE_CHECKING:
@@ -23,7 +21,7 @@ class RegularConfig(SwitchConfig):
 
 
 @dataclass(frozen=True)
-class RegularSetpoint(BaseConfig):
+class RegularSetpoint(Setpoint):
     """The setpoint a regular output is turned on to."""
 
 
@@ -77,15 +75,3 @@ class RegularOutput(Output[RegularConfig, RegularSetpoint]):
     @override
     def turn_off(self) -> None:
         self._switch.set(on=False)
-
-    @override
-    def run_enc_command(self, command: str) -> str:
-        state = int(parse_gcode_params(command)["S"])
-        if state not in (0, 1):
-            msg = f"S must be 0 or 1, not {state}"
-            raise ValueError(msg)
-        on = state == 1
-
-        self._switch.set(on=on)
-
-        return f"Setting REGULAR output {self.config.index_id} to value {on}"

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import fields
-from typing import TYPE_CHECKING
+from typing import Union
 
 from octoprint_enclosure.utils import check_all_members_mapped
 
+from .color import ColorOutput
 from .config import OutputType
 from .ledstrip import LedstripOutput
 from .neopixel_direct import NeopixelDirectOutput
@@ -14,10 +15,10 @@ from .regular import RegularOutput
 from .setpoint import OutputSetpointConfig
 from .thermostat import ThermostatOutput
 
-if TYPE_CHECKING:
-    from .base import Output
+AnyOutput = Union[RegularOutput, PwmOutput, ColorOutput, ThermostatOutput]
+"""Any output kind."""
 
-OUTPUTS: dict[OutputType, type[Output]] = {
+OUTPUTS: dict[OutputType, type[AnyOutput]] = {
     OutputType.REGULAR: RegularOutput,
     OutputType.PWM: PwmOutput,
     OutputType.NEOPIXEL_INDIRECT: NeopixelIndirectOutput,

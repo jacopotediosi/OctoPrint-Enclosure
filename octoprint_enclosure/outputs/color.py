@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING, TypeVar
 
 from typing_extensions import override
 
-from octoprint_enclosure.config import BaseConfig
-from octoprint_enclosure.utils import Rgb, parse_gcode_params
+from octoprint_enclosure.utils import Rgb
 
 from .base import Output
 from .config import OutputConfig
+from .setpoint import Setpoint
 
 if TYPE_CHECKING:
     import logging
@@ -21,7 +21,7 @@ _ConfigT = TypeVar("_ConfigT", bound=OutputConfig)
 
 
 @dataclass(frozen=True)
-class ColorSetpoint(BaseConfig):
+class ColorSetpoint(Setpoint):
     """The setpoint an output that shows a color is turned on to."""
 
     color: Rgb = Rgb(0, 0, 0)
@@ -91,15 +91,6 @@ class ColorOutput(Output[_ConfigT, ColorSetpoint]):
 
         """
         self._set_color(0, 0, 0)
-
-    @override
-    def run_enc_command(self, command: str) -> str:
-        params = parse_gcode_params(command)
-        red, green, blue = (int(params[letter]) for letter in "RGB")
-
-        self.turn_on(ColorSetpoint(Rgb(red, green, blue)))
-
-        return f"Setting output {self.config.index_id} to red: {red} green: {green} blue: {blue}"
 
     def _set_color(self, red: int, green: int, blue: int) -> None:
         self._write_color(red, green, blue)

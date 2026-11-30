@@ -2,15 +2,28 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from octoprint_enclosure.outputs import Output, OutputError, ThermostatOutput
-from octoprint_enclosure.utils import MeasurementType, parse_float, parse_gcode_params
+from typing_extensions import assert_never
+
+from octoprint_enclosure.automations import OutputSetState
+from octoprint_enclosure.outputs import (
+    ColorOutput,
+    ColorSetpoint,
+    OutputError,
+    PwmOutput,
+    PwmSetpoint,
+    RegularOutput,
+    RegularSetpoint,
+    ThermostatOutput,
+    ThermostatSetpoint,
+)
+from octoprint_enclosure.utils import MeasurementType, Rgb, format_hex_color, parse_float, parse_gcode_params
 
 if TYPE_CHECKING:
     import logging
 
     from octoprint.printer import PrinterInterface
 
-    from octoprint_enclosure.engine import ControlLoop, OutputExecutor
+    from octoprint_enclosure.engine import ControlLoop
     from octoprint_enclosure.outputs import Outputs
     from octoprint_enclosure.plugin_context import PluginContext
     from octoprint_enclosure.settings import Settings
@@ -22,7 +35,6 @@ class EncHandler:
     _settings: Settings
     _printer: PrinterInterface
     _outputs: Outputs
-    _output_executor: OutputExecutor
     _control_loop: ControlLoop
     _logger: logging.Logger
 
@@ -36,7 +48,6 @@ class EncHandler:
         self._settings = plugin_context.settings
         self._printer = plugin_context.printer
         self._outputs = plugin_context.outputs
-        self._output_executor = plugin_context.output_executor
         self._control_loop = plugin_context.control_loop
         self._logger = plugin_context.logger.getChild("EncHandler")
 
@@ -56,38 +67,67 @@ class EncHandler:
 
         self._logger.info("Received ENC command: %s", cmd)
         params = parse_gcode_params(cmd)
+
+        pause_print_until_target = False
+
         try:
             index_id = int(params["O"])
-        except ValueError as error:
+            output = self._outputs.get(index_id)
+
+            # Read the parameters of the type of the output
+            if isinstance(output, RegularOutput):
+                value = int(params["S"])
+                if value not in (0, 1):
+                    self._logger.warning("Can't run ENC command %s: S must be 0 or 1, not %s", cmd, value)
+                    return
+                on = value == 1
+                state, setpoint = (OutputSetState.ON, RegularSetpoint()) if on else (OutputSetState.OFF, None)
+                value_text = "on" if on else "off"
+            elif isinstance(output, PwmOutput):
+                duty_cycle = int(params["S"])
+                state, setpoint, value_text = OutputSetState.ON, PwmSetpoint(duty_cycle), f"{duty_cycle}%"
+            elif isinstance(output, ColorOutput):
+                color = Rgb(*(int(params[letter]) for letter in "RGB"))
+                state, setpoint, value_text = OutputSetState.ON, ColorSetpoint(color), format_hex_color(color)
+            elif isinstance(output, ThermostatOutput):
+                value = parse_float(params["S"])
+
+                wait = int(params.get("W", "0"))
+                if wait not in (0, 1):
+                    self._logger.warning("Can't run ENC command %s: W must be 0 or 1, not %s", cmd, wait)
+                    return
+                pause_print_until_target = wait == 1
+
+                # S0 turns the thermostat off, in every unit
+                if value == 0:
+                    state, setpoint, value_text = OutputSetState.OFF, None, "off"
+                else:
+                    temperature_unit = self._settings.temperature_unit
+                    if output.config.temp_ctr_type.measurement_type is MeasurementType.TEMPERATURE:
+                        target, symbol = temperature_unit.to_celsius(value), temperature_unit.symbol
+                    else:
+                        target, symbol = value, "%"
+                    state, setpoint, value_text = OutputSetState.ON, ThermostatSetpoint(target), f"{value}{symbol}"
+            else:
+                assert_never(output)
+        except (OutputError, ValueError) as error:
             self._logger.warning("Can't run ENC command %s: %s", cmd, error)
             return
 
-        try:
-            output = self._outputs.get(index_id, Output)
-        except OutputError as error:
-            self._logger.debug("Can't run ENC command %s: %s", cmd, error)
-            return
+        # Pause the print if needed
+        print_must_be_paused = pause_print_until_target and self._printer.is_printing()
+        if print_must_be_paused:
+            self._printer.pause_print()
+            self._logger.info("Paused the print: waiting for output %s to reach its target", index_id)
 
-        if isinstance(output, ThermostatOutput):
-            try:
-                value = parse_float(params["S"])
-                wait = int(params.get("W", "0")) == 1
-            except ValueError as error:
-                self._logger.warning("Can't run ENC command %s: %s", cmd, error)
-                return
+        # Control the output
+        self._control_loop.control_output(
+            index_id,
+            state,
+            setpoint,
+            origin="ENC",
+            resume_print_at_target=print_must_be_paused,
+        )
 
-            # S0 turns the thermostat off, in every unit
-            target = None if value == 0 else value
-            if target is not None and output.config.temp_ctr_type.measurement_type is MeasurementType.TEMPERATURE:
-                target = self._settings.temperature_unit.to_celsius(target)
-
-            self._control_loop.set_thermostat_target(index_id, target, origin="ENC")
-            if wait:
-                self._control_loop.pause_print_until_thermostat_target(index_id)
-
-            self._printer.log_lines(f"Setting thermostat output {index_id} to value {value}")
-        else:
-            reply = self._output_executor.run_enc_command(index_id, cmd, origin="ENC", wait=True)
-
-            if reply is not None:
-                self._printer.log_lines(reply)
+        # Print the command reply
+        self._printer.log_lines(f"Setting output {index_id} to {value_text}")

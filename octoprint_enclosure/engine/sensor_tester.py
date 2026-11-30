@@ -5,7 +5,6 @@ import uuid
 from typing import TYPE_CHECKING
 
 from octoprint_enclosure.inputs.sensors.base import PinSensorConfig, SensorError
-from octoprint_enclosure.outputs import Output
 
 if TYPE_CHECKING:
     import logging
@@ -145,7 +144,7 @@ class SensorTester:
         return input_ids
 
     def _get_ids_of_outputs_using_pin(self, pin: int) -> list[int]:
-        return [output.config.index_id for output in self._outputs.get_all(Output) if pin in output.gpio_pins]
+        return [output.config.index_id for output in self._outputs.get_all() if pin in output.gpio_pins]
 
     def _run_test(self, test_id: str, sensor: Sensor) -> None:
         index_id = sensor.config.index_id

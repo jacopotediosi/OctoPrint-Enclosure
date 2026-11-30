@@ -5,11 +5,12 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import override
 
-from octoprint_enclosure.config import BaseConfig, config_field
-from octoprint_enclosure.utils import N_, parse_gcode_params
+from octoprint_enclosure.config import config_field
+from octoprint_enclosure.utils import N_
 
 from .base import Output, OutputError
 from .config import OutputConfig
+from .setpoint import Setpoint
 
 if TYPE_CHECKING:
     import logging
@@ -34,7 +35,7 @@ class PwmConfig(OutputConfig):
 
 
 @dataclass(frozen=True)
-class PwmSetpoint(BaseConfig):
+class PwmSetpoint(Setpoint):
     """The setpoint a PWM output is turned on to."""
 
     duty_cycle: float = 0
@@ -151,11 +152,3 @@ class PwmOutput(Output[PwmConfig, PwmSetpoint]):
         self._pwm.ChangeDutyCycle(duty_cycle)
         self._duty_cycle = duty_cycle
         self._logger.debug("Writing PWM on gpio: %s value %s", self.config.gpio_pin, duty_cycle)
-
-    @override
-    def run_enc_command(self, command: str) -> str:
-        duty_cycle = int(parse_gcode_params(command)["S"])
-
-        self.turn_on(PwmSetpoint(duty_cycle))
-
-        return f"Setting PWM output {self.config.index_id} to value {duty_cycle}"

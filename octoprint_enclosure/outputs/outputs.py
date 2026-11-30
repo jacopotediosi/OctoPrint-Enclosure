@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, TypeVar, overload
 
 from typing_extensions import override
 
-from octoprint_enclosure.config import BaseConfig, SensorInputId
+from octoprint_enclosure.config import SensorInputId
 
 from .base import Output, OutputError
 from .config import OutputConfig
 from .registry import OUTPUTS
+from .setpoint import Setpoint
 from .thermostat import ThermostatDeviceType, ThermostatOutput
 
 if TYPE_CHECKING:
@@ -18,14 +19,16 @@ if TYPE_CHECKING:
     from octoprint_enclosure.hardware import GpioBackend, I2cBackend
     from octoprint_enclosure.inputs import Sensors
 
+    from .registry import AnyOutput
+
 _OutputT = TypeVar("_OutputT", bound=Output)
 
 
-class _InvalidOutput(Output[OutputConfig, BaseConfig]):
+class _InvalidOutput(Output[OutputConfig, Setpoint]):
     """An output that can't be set up."""
 
     config_class = OutputConfig
-    setpoint_class = BaseConfig
+    setpoint_class = Setpoint
 
     reason: str
     """Why the output can't be set up."""
@@ -49,10 +52,6 @@ class _InvalidOutput(Output[OutputConfig, BaseConfig]):
     def turn_off(self) -> None:
         raise OutputError(self.reason)
 
-    @override
-    def run_enc_command(self, command: str) -> str | None:
-        raise OutputError(self.reason)
-
 
 class Outputs:
     """The outputs that drive a device."""
@@ -68,7 +67,7 @@ class Outputs:
 
     _logger: logging.Logger
 
-    _outputs: dict[int, Output]
+    _outputs: dict[int, AnyOutput | _InvalidOutput]
     """The output with each id."""
 
     def __init__(self, gpio: GpioBackend, i2c: I2cBackend, sensors: Sensors, logger: logging.Logger) -> None:
@@ -99,7 +98,7 @@ class Outputs:
 
         """
         outputs_before = self._outputs
-        outputs: dict[int, Output] = {}
+        outputs: dict[int, AnyOutput | _InvalidOutput] = {}
 
         # Create new outputs
         for output_settings in outputs_settings:
@@ -156,15 +155,21 @@ class Outputs:
         # Make the readings of the dummy sensors follow the thermostats linked to them
         self._link_dummy_sensors()
 
-    def get(self, index_id: int, output_class: type[_OutputT]) -> _OutputT:
-        """Get an output.
+    @overload
+    def get(self, index_id: int) -> AnyOutput: ...
+
+    @overload
+    def get(self, index_id: int, output_class: type[_OutputT]) -> _OutputT: ...
+
+    def get(self, index_id: int, output_class: type[Output] | None = None) -> Output:
+        """Get an output that is set up.
 
         Args:
             index_id (int): The id of the output.
-            output_class (type[_OutputT]): The class the output must be an instance of.
+            output_class (type[Output] | None): The class the output must be an instance of, or None for any class.
 
         Returns:
-            _OutputT: The output.
+            Output: The output.
 
         Raises:
             OutputError: If no output of that class is set up with that id.
@@ -174,23 +179,33 @@ class Outputs:
 
         if isinstance(output, _InvalidOutput):
             raise OutputError(output.reason)
-        if isinstance(output, output_class):
+        if output is not None and (output_class is None or isinstance(output, output_class)):
             return output
 
         msg = "The output is not set up"
         raise OutputError(msg)
 
-    def get_all(self, output_class: type[_OutputT]) -> list[_OutputT]:
-        """Get all the outputs having a certain class.
+    @overload
+    def get_all(self) -> list[AnyOutput]: ...
+
+    @overload
+    def get_all(self, output_class: type[_OutputT]) -> list[_OutputT]: ...
+
+    def get_all(self, output_class: type[Output] | None = None) -> list[Output]:
+        """Get the outputs that are set up.
 
         Args:
-            output_class (type[_OutputT]): The class the outputs must be an instance of.
+            output_class (type[Output] | None): The class the outputs must be an instance of, or None for any class.
 
         Returns:
-            list[_OutputT]: The outputs.
+            list[Output]: The outputs.
 
         """
-        return [output for output in self._outputs.values() if isinstance(output, output_class)]
+        return [
+            output
+            for output in self._outputs.values()
+            if not isinstance(output, _InvalidOutput) and (output_class is None or isinstance(output, output_class))
+        ]
 
     def get_ids(self) -> set[int]:
         """Get the ids of the outputs.
@@ -201,11 +216,11 @@ class Outputs:
         """
         return set(self._outputs)
 
-    def get_setpoint_classes(self) -> dict[int, type[BaseConfig]]:
+    def get_setpoint_classes(self) -> dict[int, type[Setpoint]]:
         """Get the classes of the setpoints of the outputs.
 
         Returns:
-            dict[int, type[BaseConfig]]: The class of the setpoint of each output that is set up, by the id of the
+            dict[int, type[Setpoint]]: The class of the setpoint of each output that is set up, by the id of the
                 output.
 
         """
@@ -214,28 +229,6 @@ class Outputs:
             for index_id, output in self._outputs.items()
             if not isinstance(output, _InvalidOutput)
         }
-
-    def run_enc_command(self, index_id: int, command: str) -> str | None:
-        """Apply an ENC command to an output.
-
-        Args:
-            index_id (int): The id of the output.
-            command (str): The G-code line of the ENC command.
-
-        Returns:
-            str | None: The reply to write in the terminal, or None if no output with that id supports an ENC command.
-
-        Raises:
-            OutputError: If the output has invalid settings.
-            Exception: If the command can't be applied.
-
-        """
-        output = self._outputs.get(index_id)
-
-        if output is None:
-            return None
-
-        return output.run_enc_command(command)
 
     def _create_output(
         self,

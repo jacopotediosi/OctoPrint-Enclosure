@@ -5,18 +5,18 @@ from dataclasses import fields
 from typing import TYPE_CHECKING
 
 from octoprint_enclosure.automations import OutputSetState
-from octoprint_enclosure.outputs import Output, OutputError, ThermostatOutput
+from octoprint_enclosure.outputs import OutputError, OutputSetpointConfig, ThermostatOutput, ThermostatSetpoint
 
 if TYPE_CHECKING:
     from octoprint_enclosure.engine.control_loop.thermostats import Thermostats
     from octoprint_enclosure.engine.output_executor import OutputExecutor
-    from octoprint_enclosure.outputs import Outputs, OutputSetpointConfig
+    from octoprint_enclosure.outputs import Outputs, Setpoint
 
     from .thermostats import ThermostatDecision
 
 
 class OutputControl:
-    """Turns the outputs on and off for the automations, each with the setpoint of its type."""
+    """Turns the outputs on and off, each with the setpoint of its type."""
 
     _outputs: Outputs
     _output_executor: OutputExecutor
@@ -52,7 +52,7 @@ class OutputControl:
         self,
         index_id: int,
         state: OutputSetState,
-        setpoint_config: OutputSetpointConfig,
+        setpoint: Setpoint | OutputSetpointConfig | None,
         origin: str,
         *,
         log_level: int = logging.INFO,
@@ -62,21 +62,26 @@ class OutputControl:
         Args:
             index_id (int): The id of the output.
             state (OutputSetState): What to do with the output.
-            setpoint_config (OutputSetpointConfig): The setpoint the output is turned on to.
-            origin (str): Who asks for it, e.g. "automation 40".
+            setpoint (Setpoint | OutputSetpointConfig | None): The setpoint the output is turned on to, or an
+                OutputSetpointConfig to read it from; None if it is turned off.
+            origin (str): Who asks for it, e.g. "API", "automation 40", etc.
             log_level (int): The level at which the change of the output is logged.
 
         Returns:
-            bool: Whether the output has been successfully controlled: False if it is not set up.
+            bool: Whether the output has been successfully controlled: False if it is not set up, or if the setpoint
+                is missing.
 
         """
         try:
-            output = self._outputs.get(index_id, Output)
+            output = self._outputs.get(index_id)
         except OutputError:
             return False
 
-        setpoint_class = output.setpoint_class
-        setpoint_values = {field.name: getattr(setpoint_config, field.name) for field in fields(setpoint_class)}
+        # Read the setpoint of the output from the setpoint fields of an automation
+        if isinstance(setpoint, OutputSetpointConfig):
+            setpoint_class = output.setpoint_class
+            setpoint_values = {field.name: getattr(setpoint, field.name) for field in fields(setpoint_class)}
+            setpoint = None if state is OutputSetState.OFF else setpoint_class(**setpoint_values)
 
         if isinstance(output, ThermostatOutput):
             thermostat = self._thermostats.get(index_id)
@@ -85,15 +90,17 @@ class OutputControl:
 
             if state is OutputSetState.OFF or (state is OutputSetState.TOGGLE and thermostat.is_on()):
                 self._thermostat_decision.set_target(index_id, None, origin, log_level=log_level)
+            elif isinstance(setpoint, ThermostatSetpoint):
+                self._thermostat_decision.set_target(index_id, setpoint.target, origin, log_level=log_level)
             else:
-                self._thermostat_decision.set_target(index_id, setpoint_values["target"], origin, log_level=log_level)
-        elif state is OutputSetState.ON:
-            setpoint = setpoint_class(**setpoint_values)
-            self._output_executor.turn_on(index_id, setpoint, origin=origin, log_level=log_level)
+                return False
         elif state is OutputSetState.OFF:
             self._output_executor.turn_off(index_id, origin=origin, log_level=log_level)
+        elif setpoint is None:
+            return False
+        elif state is OutputSetState.ON:
+            self._output_executor.turn_on(index_id, setpoint, origin=origin, log_level=log_level)
         else:
-            setpoint = setpoint_class(**setpoint_values)
             self._output_executor.toggle(index_id, setpoint, origin=origin, log_level=log_level)
 
         return True

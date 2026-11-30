@@ -10,7 +10,7 @@ from .declaration_checks import check_declarations
 from .field_types import NO_DEFAULT, can_be_empty, get_non_optional_field_type, get_non_optional_type
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Mapping, Sequence
+    from collections.abc import Callable, Collection, Mapping, Sequence
 
     from typing_extensions import Self
 
@@ -267,11 +267,11 @@ class BaseConfig:
 
         return cls(**field_values)
 
-    def get_linked_ids(self, id_type: type[_IdT]) -> list[_IdT]:
+    def get_linked_ids(self, id_type: Callable[[int], _IdT]) -> list[_IdT]:
         """Get the ids of a certain type that the configuration is linked to.
 
         Args:
-            id_type (type[_IdT]): The type of the ids, e.g. OutputId.
+            id_type (Callable[[int], _IdT]): The type of the ids, e.g. OutputId.
 
         Returns:
             list[_IdT]: The value of each field of that type.

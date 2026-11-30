@@ -10,7 +10,6 @@ from octoprint.events import Events
 
 from octoprint_enclosure.hardware import dummy_gpio, dummy_i2c
 from octoprint_enclosure.inputs import GpioInputError, PullResistor
-from octoprint_enclosure.outputs import Output
 
 if TYPE_CHECKING:
     import logging
@@ -293,7 +292,7 @@ class EncDevHandler:
         for sensor in self._sensors.get_all().values():
             for pin in sensor.gpio_pins:
                 labels.setdefault(pin, []).append(f"Sensor {sensor.config.index_id} ({sensor.config.label})")
-        for output in self._outputs.get_all(Output):
+        for output in self._outputs.get_all():
             for pin in output.gpio_pins:
                 labels.setdefault(pin, []).append(f"Output {output.config.index_id} ({output.config.label})")
 

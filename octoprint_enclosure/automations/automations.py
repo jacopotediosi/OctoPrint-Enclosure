@@ -13,9 +13,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from octoprint_enclosure.actions import Actions
-    from octoprint_enclosure.config import BaseConfig
     from octoprint_enclosure.inputs import Edge, GpioInputs, Sensors
-    from octoprint_enclosure.outputs import Outputs
+    from octoprint_enclosure.outputs import Outputs, Setpoint
 
     from .events import AutomationEvent
 
@@ -191,7 +190,7 @@ class Automations:
         automation_class: type[_AutomationT],
         automation_config: AutomationConfig,
         automation_settings: dict,
-        setpoint_classes: Mapping[int, type[BaseConfig]],
+        setpoint_classes: Mapping[int, type[Setpoint]],
     ) -> _AutomationT | _InvalidAutomation:
         index_id = automation_config.index_id
         try:
