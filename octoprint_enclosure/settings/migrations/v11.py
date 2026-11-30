@@ -508,11 +508,13 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
         time: object = 0,
         printing: bool | None = None,
         setpoint: dict | None = None,
-    ) -> None:
+    ) -> dict:
         # Delay or time of day: startup_time and shutdown_time held seconds, or HH:MM
-        time_of_day = parse_hhmm(str(time))
-        delay = 0 if time_of_day is not None else max(_to_float(time), 0)
-        at = time_of_day.strftime("%H:%M") if time_of_day is not None else ""
+        try:
+            at = parse_hhmm(str(time)).strftime("%H:%M")
+        except ValueError:
+            at = ""
+        delay = 0 if at else max(_to_float(time), 0)
 
         # Condition on the print job, only for a delayed rule
         conditions = []
@@ -530,29 +532,29 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
         }
 
         # Append the automation rule
-        automations.append(
-            {
-                "index_id": _new_id(automations),
-                "label": f"Turn {state} {rpi_output.get('label')} {label_suffixes.get(tuple(events), '')}".strip(),
-                "automation_type": "rule",
-                "enabled": enabled,
-                "show_in_tab": show_in_tab,
-                "trigger_type": "octoprint_event",
-                "octoprint_events": events,
-                "timing": "at" if at else "delay" if delay > 0 else "now",
-                "delay": delay,
-                "at": at,
-                "conditions": conditions,
-                "reactions": [
-                    {
-                        "reaction_type": "output_control",
-                        "controlled_io": rpi_output.get("index_id"),
-                        "controlled_io_set_state": state,
-                        **(setpoint or {}),
-                    },
-                ],
-            },
-        )
+        rule = {
+            "index_id": _new_id(automations),
+            "label": f"Turn {state} {rpi_output.get('label')} {label_suffixes.get(tuple(events), '')}".strip(),
+            "automation_type": "rule",
+            "enabled": enabled,
+            "show_in_tab": show_in_tab,
+            "trigger_type": "octoprint_event",
+            "octoprint_events": events,
+            "timing": "at" if at else "delay" if delay > 0 else "now",
+            "delay": delay,
+            "at": at,
+            "conditions": conditions,
+            "reactions": [
+                {
+                    "reaction_type": "output_control",
+                    "controlled_io": rpi_output.get("index_id"),
+                    "controlled_io_set_state": state,
+                    **(setpoint or {}),
+                },
+            ],
+        }
+        automations.append(rule)
+        return rule
 
     # Get ids of the PWM outputs linked to a PWM temperature automation
     pwm_temperature_linked_ids = {
@@ -620,21 +622,19 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
                 setpoint={"duty_cycle": default_duty_cycle},
             )
 
-        # Create print end rule
-        shutdown_is_delayed = parse_hhmm(str(shutdown_time)) is not None or _to_float(shutdown_time) > 0
-        failure_has_own_rule = output_type == "temp_hum_control" and shutdown_is_delayed
-        end_events = ["PrintDone"]
-        if shutdown_on_failed and not failure_has_own_rule:
-            end_events += ["PrintCancelled", "PrintFailed"]
-        add_rule(
+        # Create print end rule, with the cancel and failure events unless they get a rule of their own
+        end_rule = add_rule(
             rpi_output,
-            end_events,
+            ["PrintDone"],
             "off",
             enabled=auto_shutdown,
             show_in_tab=toggles_were_shown,
             time=shutdown_time,
             printing=False,
         )
+        failure_has_own_rule = output_type == "temp_hum_control" and end_rule["timing"] != "now"
+        if shutdown_on_failed and not failure_has_own_rule:
+            end_rule["octoprint_events"] += ["PrintCancelled", "PrintFailed"]
 
         # Create print failure rule of a thermostat with a delayed print end rule
         if shutdown_on_failed and failure_has_own_rule:

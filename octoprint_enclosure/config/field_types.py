@@ -90,9 +90,10 @@ def _format_str_set(value: frozenset[str]) -> list[str]:
 
 def _parse_time_of_day(value: object) -> str:
     """Convert a saved time of day to the time of day, kept as it is saved."""
-    if not isinstance(value, str) or parse_hhmm(value) is None:
-        msg = f"not a time of day as HH:MM: {value!r}"
-        raise ValueError(msg)
+    if not isinstance(value, str):
+        msg = f"not a string: {value!r}"
+        raise TypeError(msg)
+    parse_hhmm(value)
     return value
 
 

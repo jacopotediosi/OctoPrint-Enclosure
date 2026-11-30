@@ -81,9 +81,8 @@ class RuleConfig(AutomationConfig):
             float: The seconds to wait before running the reactions.
 
         """
-        time_of_day = parse_hhmm(self.at) if self.timing is RuleTiming.AT else None
-        if time_of_day is not None:
-            return seconds_until_next(time_of_day)
+        if self.timing is RuleTiming.AT:
+            return seconds_until_next(parse_hhmm(self.at))
         return self.delay or 0
 
 
