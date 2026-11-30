@@ -3,37 +3,29 @@ from __future__ import annotations
 import logging
 import queue
 import threading
-from concurrent.futures import Future
-from concurrent.futures import TimeoutError as FutureTimeoutError
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 
-from octoprint_enclosure.outputs import OutputError, Switchable, ThermostatOutput
+from octoprint_enclosure.outputs import OutputError, OutputSetState, Switchable, ThermostatOutput
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
-    from typing import Any
 
     from typing_extensions import Protocol
 
     from octoprint_enclosure.frontend import Frontend
     from octoprint_enclosure.outputs import Outputs, Setpoint
 
-_T = TypeVar("_T")
-_T_co = TypeVar("_T_co", covariant=True)
-
-if TYPE_CHECKING:
-
-    class _Command(Protocol[_T_co]):
+    class _Command(Protocol):
         """A function running a command on the OutputExecutor thread."""
 
         @property
         def __name__(self) -> str: ...
 
-        def __call__(self) -> _T_co: ...
+        def __call__(self) -> None: ...
 
 
 COMMAND_TIMEOUT_SECONDS = 5
-"""The maximum seconds a caller waits for the outcome of a command."""
+"""The maximum seconds a caller waits for a command to be done."""
 
 SHUTDOWN_TIMEOUT_SECONDS = 15
 """The maximum seconds to wait during the shutdown."""
@@ -64,8 +56,8 @@ class OutputExecutor:
     _shutting_down: bool
     """Whether the executor is shutting down, and discards every command."""
 
-    _queue: queue.Queue[tuple[Future[Any], _Command[Any]] | _Shutdown]
-    """The commands to run, in order, each with the future of its outcome."""
+    _queue: queue.Queue[tuple[threading.Event, _Command] | _Shutdown]
+    """The commands to run, in order, each with the event set once it is done."""
 
     _lock: threading.Lock
     """Held by every put in the queue."""
@@ -111,138 +103,58 @@ class OutputExecutor:
 
         self._submit(load_outputs, wait=wait)
 
-    def turn_on(
+    def control(
         self,
         index_id: int,
-        setpoint: Setpoint,
+        state: OutputSetState,
+        setpoint: Setpoint | None,
         *,
         origin: str,
         log_level: int = logging.INFO,
-        wait: bool = False,
-    ) -> bool | None:
-        """Turn an output on.
+    ) -> None:
+        """Turn an output on or off, or toggle it.
 
         Args:
             index_id (int): The id of the output.
-            setpoint (Setpoint): The setpoint the output is turned on to.
+            state (OutputSetState): What to do with the output.
+            setpoint (Setpoint | None): The setpoint the output is turned on to, or None if it is turned off.
             origin (str): Who asks for it, e.g. "automation 40", "API", etc.
             log_level (int): The level at which the change of the output is logged.
-            wait (bool): Whether to wait for the write, up to the command timeout.
-
-        Returns:
-            bool | None: True once the output is on, or None without waiting, on a timeout or if it couldn't be
-                turned on.
 
         """
 
-        def turn_on() -> bool | None:
-            try:
-                output = self._get_switchable(index_id, setpoint)
-                output.turn_on(setpoint)
-            except OutputError as error:
-                self._logger.debug("Can't turn on output %s: %s", index_id, error)
-                return None
-            except Exception:
-                self._logger.exception("Error turning on output %s", index_id)
-                return None
-            else:
-                is_on = output.is_on()
-                self._log_state_change(index_id, origin, log_level, on=True if is_on is None else is_on)
-                self._queue_update_ui_outputs()
-                return True
-
-        return self._submit(turn_on, wait=wait)
-
-    def turn_off(
-        self,
-        index_id: int,
-        *,
-        origin: str,
-        log_level: int = logging.INFO,
-        wait: bool = False,
-    ) -> bool | None:
-        """Turn an output off.
-
-        Args:
-            index_id (int): The id of the output.
-            origin (str): Who asks for it, e.g. "automation 40", "API", etc.
-            log_level (int): The level at which the change of the output is logged.
-            wait (bool): Whether to wait for the write, up to the command timeout.
-
-        Returns:
-            bool | None: False once the output is off, or None without waiting, on a timeout or if it couldn't be
-                turned off.
-
-        """
-
-        def turn_off() -> bool | None:
-            try:
-                self._get_switchable(index_id).turn_off()
-            except OutputError as error:
-                self._logger.debug("Can't turn off output %s: %s", index_id, error)
-                return None
-            except Exception:
-                self._logger.exception("Error turning off output %s", index_id)
-                return None
-            else:
-                self._log_state_change(index_id, origin, log_level, on=False)
-                self._queue_update_ui_outputs()
-                return False
-
-        return self._submit(turn_off, wait=wait)
-
-    def toggle(
-        self,
-        index_id: int,
-        setpoint: Setpoint,
-        *,
-        origin: str,
-        log_level: int = logging.INFO,
-        wait: bool = False,
-    ) -> bool | None:
-        """Turn an output off if it is on, and on if it is off.
-
-        Args:
-            index_id (int): The id of the output.
-            setpoint (Setpoint): The setpoint the output is turned on to.
-            origin (str): Who asks for it, e.g. "automation 40", "API", etc.
-            log_level (int): The level at which the change of the output is logged.
-            wait (bool): Whether to wait for the toggle, up to the command timeout.
-
-        Returns:
-            bool | None: Whether the output is on after the toggle, or None without waiting, on a timeout or if it
-                couldn't be toggled.
-
-        """
-
-        def toggle() -> bool | None:
+        def control() -> None:
             try:
                 output = self._get_switchable(index_id, setpoint)
 
-                is_on = output.is_on()
-                if is_on is None:
-                    self._logger.debug("Can't toggle output %s: it can't be read", index_id)
-                    return None
-
-                should_be_on = not is_on
-                if should_be_on:
-                    output.turn_on(setpoint)
+                if state is OutputSetState.TOGGLE:
+                    is_on = output.is_on()
+                    if is_on is None:
+                        self._logger.debug("Can't toggle output %s: it can't be read", index_id)
+                        return
+                    on = not is_on
                 else:
+                    on = state is OutputSetState.ON
+
+                if not on:
                     output.turn_off()
+                elif setpoint is None:
+                    self._logger.debug("Can't turn on output %s: there is no setpoint", index_id)
+                    return
+                else:
+                    output.turn_on(setpoint)
             except OutputError as error:
-                self._logger.debug("Can't toggle output %s: %s", index_id, error)
-                return None
+                self._logger.debug("Can't control output %s: %s", index_id, error)
             except Exception:
-                self._logger.exception("Error toggling output %s", index_id)
-                return None
+                self._logger.exception("Error controlling output %s", index_id)
             else:
-                self._log_state_change(index_id, origin, log_level, on=should_be_on)
+                is_on = output.is_on()
+                self._log_state_change(index_id, origin, log_level, on=on if is_on is None else is_on)
                 self._queue_update_ui_outputs()
-                return should_be_on
 
-        return self._submit(toggle, wait=wait)
+        self._submit(control, wait=False)
 
-    def switch_thermostat(self, index_id: int, *, on: bool, origin: str, reason: str, wait: bool = False) -> None:
+    def switch_thermostat(self, index_id: int, *, on: bool, origin: str, reason: str) -> None:
         """Turn the device of a thermostat on or off.
 
         Args:
@@ -250,7 +162,6 @@ class OutputExecutor:
             on (bool): Whether to turn the device on or off.
             origin (str): Who asks for it, e.g. "thermostat 3".
             reason (str): Why it is asked, e.g. "reading 25.0, target 30.0", "no reading", etc.
-            wait (bool): Whether to wait for the switch, up to the command timeout.
 
         """
 
@@ -266,7 +177,7 @@ class OutputExecutor:
 
             self._queue_update_ui_outputs()
 
-        self._submit(switch_thermostat, wait=wait)
+        self._submit(switch_thermostat, wait=False)
 
     def shutdown(self) -> None:
         """Turn every output off and stop executing.
@@ -328,23 +239,16 @@ class OutputExecutor:
         self._submit(update_ui_outputs, wait=False)
         self._update_ui_outputs_already_requested = True
 
-    def _submit(self, command: _Command[_T], *, wait: bool) -> _T | None:
+    def _submit(self, command: _Command, *, wait: bool) -> None:
         with self._lock:
             if self._shutting_down:
-                return None
+                return
 
-            future: Future[_T | None] = Future()
-            self._queue.put((future, command))
+            done = threading.Event()
+            self._queue.put((done, command))
 
-        if not wait:
-            return None
-
-        try:
-            outcome = future.result(timeout=COMMAND_TIMEOUT_SECONDS)
-        except FutureTimeoutError:
+        if wait and not done.wait(timeout=COMMAND_TIMEOUT_SECONDS):
             self._logger.warning("Command %s not done after %s s", command.__name__, COMMAND_TIMEOUT_SECONDS)
-            return None
-        return outcome
 
     def _run(self) -> None:
         while True:
@@ -364,15 +268,14 @@ class OutputExecutor:
                 return
 
             # Discard the command if the executor is shutting down
-            future, command = item
+            done, command = item
             if self._shutting_down:
-                future.set_result(None)
+                done.set()
                 continue
 
             # Run the command
             try:
-                outcome = command()
+                command()
             except Exception:
                 self._logger.exception("Error running command %s", command.__name__)
-                outcome = None
-            future.set_result(outcome)
+            done.set()

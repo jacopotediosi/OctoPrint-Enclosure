@@ -73,8 +73,8 @@ class OutputControl:
             log_level (int): The level at which the change of the output is logged.
 
         Returns:
-            bool: Whether the output has been successfully controlled: False if it is not set up, or if the setpoint
-                is missing.
+            bool: Whether the output can be controlled: False if it is not set up, or if it is a thermostat turned on
+                without a target.
 
         """
         try:
@@ -99,13 +99,7 @@ class OutputControl:
                 self._thermostat_decision.set_target(index_id, setpoint.target, origin, log_level=log_level)
             else:
                 return False
-        elif state is OutputSetState.OFF:
-            self._output_executor.turn_off(index_id, origin=origin, log_level=log_level)
-        elif setpoint is None:
-            return False
-        elif state is OutputSetState.ON:
-            self._output_executor.turn_on(index_id, setpoint, origin=origin, log_level=log_level)
         else:
-            self._output_executor.toggle(index_id, setpoint, origin=origin, log_level=log_level)
+            self._output_executor.control(index_id, state, setpoint, origin=origin, log_level=log_level)
 
         return True
