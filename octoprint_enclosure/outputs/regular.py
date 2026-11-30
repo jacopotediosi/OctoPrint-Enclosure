@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from typing_extensions import override
 
 from octoprint_enclosure.config import BaseConfig
-from octoprint_enclosure.utils import clamp, get_gcode_param
+from octoprint_enclosure.utils import parse_gcode_params
 
 from .base import Output
 from .switch import Switch, SwitchConfig
@@ -80,7 +80,11 @@ class RegularOutput(Output[RegularConfig, RegularSetpoint]):
 
     @override
     def run_enc_command(self, command: str) -> str:
-        on = clamp(int(get_gcode_param(command, "S")), 0, 1) == 1
+        state = int(parse_gcode_params(command)["S"])
+        if state not in (0, 1):
+            msg = f"S must be 0 or 1, not {state}"
+            raise ValueError(msg)
+        on = state == 1
 
         self._switch.set(on=on)
 

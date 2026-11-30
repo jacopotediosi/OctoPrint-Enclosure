@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from octoprint_enclosure.outputs import Output, OutputError, ThermostatOutput
-from octoprint_enclosure.utils import MeasurementType, get_gcode_param, parse_float
+from octoprint_enclosure.utils import MeasurementType, parse_float, parse_gcode_params
 
 if TYPE_CHECKING:
     import logging
@@ -55,8 +55,9 @@ class EncHandler:
             return
 
         self._logger.info("Received ENC command: %s", cmd)
+        params = parse_gcode_params(cmd)
         try:
-            index_id = int(get_gcode_param(cmd, "O"))
+            index_id = int(params["O"])
         except ValueError as error:
             self._logger.warning("Can't run ENC command %s: %s", cmd, error)
             return
@@ -69,8 +70,8 @@ class EncHandler:
 
         if isinstance(output, ThermostatOutput):
             try:
-                value = parse_float(get_gcode_param(cmd, "S"))
-                wait = int(get_gcode_param(cmd, "W")) == 1
+                value = parse_float(params["S"])
+                wait = int(params.get("W", "0")) == 1
             except ValueError as error:
                 self._logger.warning("Can't run ENC command %s: %s", cmd, error)
                 return

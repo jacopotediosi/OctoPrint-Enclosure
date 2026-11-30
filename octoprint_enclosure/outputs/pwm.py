@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from typing_extensions import override
 
 from octoprint_enclosure.config import BaseConfig, config_field
-from octoprint_enclosure.utils import N_, clamp, get_gcode_param
+from octoprint_enclosure.utils import N_, parse_gcode_params
 
 from .base import Output, OutputError
 from .config import OutputConfig
@@ -154,7 +154,7 @@ class PwmOutput(Output[PwmConfig, PwmSetpoint]):
 
     @override
     def run_enc_command(self, command: str) -> str:
-        duty_cycle = clamp(int(get_gcode_param(command, "S")), 0, 100)
+        duty_cycle = int(parse_gcode_params(command)["S"])
 
         self.turn_on(PwmSetpoint(duty_cycle))
 

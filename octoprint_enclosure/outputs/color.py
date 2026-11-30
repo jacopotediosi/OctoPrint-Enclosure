@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, TypeVar
 from typing_extensions import override
 
 from octoprint_enclosure.config import BaseConfig
-from octoprint_enclosure.utils import Rgb, get_gcode_param
+from octoprint_enclosure.utils import Rgb, parse_gcode_params
 
 from .base import Output
 from .config import OutputConfig
@@ -26,6 +26,17 @@ class ColorSetpoint(BaseConfig):
 
     color: Rgb = Rgb(0, 0, 0)
     """The color, saved as "#rrggbb"."""
+
+    def __post_init__(self) -> None:
+        """Check the color.
+
+        Raises:
+            ValueError: If the red, green or blue of the color is not between 0 and 255.
+
+        """
+        if not all(0 <= component <= 255 for component in self.color):
+            msg = f"color must have red, green and blue between 0 and 255, not {tuple(self.color)}"
+            raise ValueError(msg)
 
 
 class ColorOutput(Output[_ConfigT, ColorSetpoint]):
@@ -83,7 +94,8 @@ class ColorOutput(Output[_ConfigT, ColorSetpoint]):
 
     @override
     def run_enc_command(self, command: str) -> str:
-        red, green, blue = (int(get_gcode_param(command, letter)) for letter in "RGB")
+        params = parse_gcode_params(command)
+        red, green, blue = (int(params[letter]) for letter in "RGB")
 
         self.turn_on(ColorSetpoint(Rgb(red, green, blue)))
 
