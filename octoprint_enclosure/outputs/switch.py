@@ -67,7 +67,7 @@ class SwitchConfig(OutputConfig):
         max_value=255,
         visible_if={"gpio_i2c_enabled": [True]},
     )
-    """The I2C register written to set the output switch high or low, or None if it is on a GPIO pin."""
+    """The I2C register written to turn the output switch on or off, or None if it is on a GPIO pin."""
 
     gpio_i2c_data_on: Optional[HexInt] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and HexInt | None fails on Python < 3.10
         label=N_("I2C ON data"),
@@ -76,7 +76,7 @@ class SwitchConfig(OutputConfig):
         max_value=255,
         visible_if={"gpio_i2c_enabled": [True]},
     )
-    """The value of the I2C registers when the output switch is high, or None if it is on a GPIO pin."""
+    """The value written via I2C to turn the output switch on, or None if it is on a GPIO pin."""
 
     gpio_i2c_data_off: Optional[HexInt] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and HexInt | None fails on Python < 3.10
         label=N_("I2C OFF data"),
@@ -85,7 +85,7 @@ class SwitchConfig(OutputConfig):
         max_value=255,
         visible_if={"gpio_i2c_enabled": [True]},
     )
-    """The value written via I2C to set the output switch low, or None if it is on a GPIO pin."""
+    """The value written via I2C to turn the output switch off, or None if it is on a GPIO pin."""
 
     gpio_i2c_register_status: Optional[HexInt] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and HexInt | None fails on Python < 3.10
         label=N_("I2C Register (read status)"),
@@ -94,16 +94,17 @@ class SwitchConfig(OutputConfig):
         max_value=255,
         visible_if={"gpio_i2c_enabled": [True]},
     )
-    """The I2C register read to know whether the output switch is high, or None if it is on a GPIO pin."""
+    """The I2C register read to know whether the output switch is on, or None if it is on a GPIO pin."""
 
-    active_low: bool = config_field(
+    active_low: Optional[bool] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and bool | None fails on Python < 3.10
         label=N_("Active Level"),
         help_text=N_(
             "Choose Low if your device turns on when the pin is connected to ground, as most relay modules do.",
         ),
         choices=[LabeledValue(value=False, label=N_("High")), LabeledValue(value=True, label=N_("Low"))],
+        visible_if={"gpio_i2c_enabled": [False]},
     )
-    """Whether the output switch is on when it is low."""
+    """Whether the output switch is on when its GPIO pin is low, or None if it is driven through I2C."""
 
 
 class Switch:
@@ -190,7 +191,7 @@ class Switch:
             with self._i2c.SMBus(bus_number) as bus:
                 data = bus.read_i2c_block_data(address, register, 1)
             self._logger.debug("Read %s from register %s", data, register)
-            high = data[0] == data_on
+            on = data[0] == data_on
         else:
             gpio_pin = config.gpio_pin
             if gpio_pin is None:
@@ -198,8 +199,9 @@ class Switch:
                 raise ValueError(msg)
 
             high = bool(self._gpio.input(gpio_pin))
+            on = high != bool(config.active_low)
 
-        return high != config.active_low
+        return on
 
     def set(self, *, on: bool) -> None:
         """Turn the switch on or off.
@@ -213,23 +215,23 @@ class Switch:
 
         """
         config = self._config
-        high = on != config.active_low
 
         if config.gpio_i2c_enabled:
             bus_number, address, register = config.gpio_i2c_bus, config.gpio_i2c_address, config.gpio_i2c_register
-            data = config.gpio_i2c_data_on if high else config.gpio_i2c_data_off
+            data = config.gpio_i2c_data_on if on else config.gpio_i2c_data_off
             if bus_number is None or address is None or register is None or data is None:
                 msg = "The I2C fields of the switch are not set"
                 raise ValueError(msg)
 
             with self._i2c.SMBus(bus_number) as bus:
                 bus.write_i2c_block_data(address, register, [data])
-            self._logger.debug("Writing on GPIO (i2c): %s/%s value %s", address, register, high)
+            self._logger.debug("Writing %s on I2C address %s, register %s", data, address, register)
         else:
             gpio_pin = config.gpio_pin
             if gpio_pin is None:
                 msg = "The GPIO pin of the switch is not set"
                 raise ValueError(msg)
 
+            high = on != bool(config.active_low)
             self._gpio.output(gpio_pin, high)
             self._logger.debug("Writing on GPIO: %s value %s", gpio_pin, high)

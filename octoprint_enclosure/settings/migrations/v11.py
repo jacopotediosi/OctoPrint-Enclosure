@@ -63,6 +63,7 @@ def migrate(settings: PluginSettings, logger: logging.Logger) -> None:
     _move_neopixel_dma_to_each_output(rpi_outputs, settings)
     _remove_use_sudo(settings)
     _convert_board_pins_to_bcm(rpi_inputs, rpi_outputs, settings)
+    _swap_i2c_data_of_active_low_outputs(rpi_outputs)
     _convert_i2c_numbers_to_hexadecimal(rpi_inputs, rpi_outputs)
     _replace_empty_values_with_defaults(rpi_inputs, rpi_outputs, actions, automations)
 
@@ -804,6 +805,21 @@ def _convert_board_pins_to_bcm(rpi_inputs: list[dict], rpi_outputs: list[dict], 
                 rpi_output["gpio_pin"] = board_to_bcm.get(pin, "")
 
     settings.remove(["use_board_pin_number"])
+
+
+def _swap_i2c_data_of_active_low_outputs(rpi_outputs: list[dict]) -> None:
+    """Swap the I2C ON and OFF data of the outputs with `active_low` on, and turn `active_low` off.
+
+    Version 10 applied `active_low` to the outputs switched over I2C too: with it on, the ON data was written to turn
+    the output off, and the OFF data to turn it on. From version 11 `active_low` is only for an output on a GPIO pin.
+    An output switched over I2C with `active_low` on swaps its ON and OFF data, and turns `active_low` off, so that
+    each state writes the same data as before.
+    """
+    for rpi_output in rpi_outputs:
+        if bool(rpi_output.get("gpio_i2c_enabled")) and bool(rpi_output.get("active_low")):
+            data_on, data_off = rpi_output.get("gpio_i2c_data_on"), rpi_output.get("gpio_i2c_data_off")
+            rpi_output["gpio_i2c_data_on"], rpi_output["gpio_i2c_data_off"] = data_off, data_on
+            rpi_output["active_low"] = False
 
 
 def _convert_i2c_numbers_to_hexadecimal(rpi_inputs: list[dict], rpi_outputs: list[dict]) -> None:
