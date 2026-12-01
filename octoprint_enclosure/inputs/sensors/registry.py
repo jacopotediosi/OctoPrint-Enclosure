@@ -40,7 +40,7 @@ SENSORS: dict[SensorType, type[Sensor]] = {
     SensorType.SI7021: Si7021Sensor,
     SensorType.TMP102: Tmp102Sensor,
 }
-"""The class implementing each type of temperature sensor."""
+"""The class implementing each type of sensor."""
 
-# Check that SENSORS contains every type of temperature sensor
+# Check that SENSORS contains every type of sensor
 check_all_members_mapped(SENSORS, SensorType)

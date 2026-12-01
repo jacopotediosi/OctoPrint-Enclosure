@@ -19,10 +19,10 @@ BOUNCE_TIME_MS = 200
 
 
 class _InvalidGpioInput:
-    """A GPIO input that can't be set up."""
+    """An invalid GPIO input."""
 
     reason: str
-    """Why the input can't be set up."""
+    """Why the input is invalid."""
 
     def __init__(self, reason: str) -> None:
         self.reason = reason
@@ -43,7 +43,7 @@ class GpioInputs:
     """The GPIO input with each id."""
 
     def __init__(self, gpio: GpioBackend, logger: logging.Logger) -> None:
-        """Set up the GPIO inputs, with none until some settings are loaded.
+        """Create the GPIO inputs, with none until some settings are loaded.
 
         Args:
             gpio (GpioBackend): The GPIO backend, with the API of RPi.GPIO.
@@ -80,7 +80,7 @@ class GpioInputs:
         self._gpio_inputs = gpio_inputs
 
     def get(self, index_id: int) -> GpioInput:
-        """Get a GPIO input.
+        """Get a valid GPIO input.
 
         Args:
             index_id (int): The id of the input.
@@ -89,7 +89,7 @@ class GpioInputs:
             GpioInput: The input.
 
         Raises:
-            GpioInputError: If no GPIO input is set up with that id.
+            GpioInputError: If no GPIO input has that id, or it is invalid.
 
         """
         gpio_input = self._gpio_inputs.get(index_id)
@@ -97,11 +97,11 @@ class GpioInputs:
         if isinstance(gpio_input, GpioInput):
             return gpio_input
 
-        reason = gpio_input.reason if isinstance(gpio_input, _InvalidGpioInput) else "The GPIO input is not set up"
+        reason = gpio_input.reason if isinstance(gpio_input, _InvalidGpioInput) else "No GPIO input has that id"
         raise GpioInputError(reason)
 
     def get_all(self) -> list[GpioInput]:
-        """Get all the GPIO inputs.
+        """Get the valid GPIO inputs.
 
         Returns:
             list[GpioInput]: The inputs.
@@ -131,7 +131,7 @@ class GpioInputs:
         pin_edges: dict[int, set[Edge]] = {}
         for index_id, gpio_input in self._get_valid_gpio_inputs():
             try:
-                gpio_input.setup_pin()
+                gpio_input.setup()
             except Exception as error:
                 self._logger.exception("Error setting up input %s", index_id)
                 self._gpio_inputs[index_id] = _InvalidGpioInput(f"Can't set up the pin: {error}")
@@ -150,13 +150,13 @@ class GpioInputs:
                 }
                 gpio_edge = gpio_edges[frozenset(detected_edges)]
                 edge_names = sorted(edge.value for edge in detected_edges)
-                self._logger.debug("Adding GPIO event detect on pin %s with edges: %s", pin, edge_names)
+                self._logger.debug("Detecting the edges of pin %s: %s", pin, ", ".join(edge_names))
                 callback = partial(self._handle_edge, on_edge)
                 self._gpio.add_event_detect(pin, gpio_edge, callback=callback, bouncetime=BOUNCE_TIME_MS)
             except Exception:
                 self._logger.exception("Error detecting the edges of pin %s", pin)
 
-    def clear(self) -> None:
+    def release_pins(self) -> None:
         """Stop detecting the edges, and release the pins of the inputs."""
         for pin in dict.fromkeys(gpio_input.config.gpio_pin for gpio_input in self.get_all()):
             with contextlib.suppress(Exception):
@@ -173,11 +173,11 @@ class GpioInputs:
             if isinstance(gpio_input, GpioInput)
         ]
 
-    def _handle_edge(self, on_edge: Callable[[int, int], object], channel: int) -> None:
+    def _handle_edge(self, on_edge: Callable[[int, int], object], pin: int) -> None:
         try:
-            self._logger.debug("GPIO event triggered on channel %s", channel)
+            self._logger.debug("Edge on pin %s", pin)
             for index_id, gpio_input in self._get_valid_gpio_inputs():
-                if gpio_input.config.gpio_pin != channel:
+                if gpio_input.config.gpio_pin != pin:
                     continue
 
                 level = gpio_input.read_pin_level()
@@ -187,7 +187,7 @@ class GpioInputs:
 
                 on_edge(index_id, level)
         except Exception:
-            self._logger.exception("Error handling an edge on pin %s", channel)
+            self._logger.exception("Error handling an edge on pin %s", pin)
 
     def _create_gpio_input(self, index_id: int, gpio_input_settings: dict) -> GpioInput | _InvalidGpioInput:
         try:

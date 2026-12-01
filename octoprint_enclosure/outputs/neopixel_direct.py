@@ -66,7 +66,7 @@ class NeopixelDirectOutput(ColorOutput[NeopixelDirectConfig]):
 
     @property
     @override
-    def gpio_pins(self) -> frozenset[int]:
+    def claimed_pins(self) -> frozenset[int]:
         return frozenset({self.config.gpio_pin})
 
     @override

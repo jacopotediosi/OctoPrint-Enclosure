@@ -22,7 +22,7 @@ class PwmTemperatureLinkedConfig(AutomationConfig):
     Between the first and the second temperature, the duty cycle changes linearly from the first to the second one.
     """
 
-    type_help = N_(
+    help_text = N_(
         '<span class="label label-info">Info:</span> Sets the duty cycle of a PWM output from the temperature read by '
         "a sensor: duty A at temperature A, duty B at temperature B, in proportion between the two. It works while "
         "its conditions are satisfied, for example only during a print; when they stop being satisfied, the output "
@@ -30,7 +30,7 @@ class PwmTemperatureLinkedConfig(AutomationConfig):
     )
 
     output: OutputId = config_field(
-        label=N_("Controlled IO"),
+        label=N_("Output"),
         help_text=N_("PWM output whose duty cycle follows the temperature. Configured in the Outputs tab."),
         widget="pwm_output",
     )
@@ -61,7 +61,7 @@ class PwmTemperatureLinkedAutomation(Automation[PwmTemperatureLinkedConfig]):
     config_class = PwmTemperatureLinkedConfig
 
     _running: bool
-    """Whether the curve is driving its output."""
+    """Whether the automation is driving its output."""
 
     def __init__(
         self,
@@ -69,7 +69,7 @@ class PwmTemperatureLinkedAutomation(Automation[PwmTemperatureLinkedConfig]):
         logger: logging.Logger,
         conditions: Sequence[Condition] = (),
     ) -> None:
-        """Set up the PWM curve automation.
+        """Create the PWM linked to temperature automation.
 
         Args:
             config (PwmTemperatureLinkedConfig): The configuration of the automation.
@@ -82,7 +82,7 @@ class PwmTemperatureLinkedAutomation(Automation[PwmTemperatureLinkedConfig]):
 
     @property
     def is_running(self) -> bool:
-        """Whether the curve is driving its output."""
+        """Whether the automation is driving its output."""
         return self._running
 
     def start(self) -> None:

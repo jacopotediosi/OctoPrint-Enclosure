@@ -58,7 +58,7 @@ class PWM(GpioPwm):
     """Dummy software PWM on a pin."""
 
     def __init__(self, channel: int, frequency: float) -> None:
-        """Set up the PWM.
+        """Create the PWM.
 
         Args:
             channel (int): The pin the PWM runs on.
@@ -178,27 +178,27 @@ def remove_event_detect(channel: int) -> None:
     _pin_state.event_callbacks.pop(channel, None)
 
 
-def set_input_level(channel: int, level: int) -> None:
+def set_input_level(pin: int, level: int) -> None:
     """Change the level of a pin, as if an input signal changed.
 
     If the change matches the edge detected on the pin, its callback runs in the calling thread.
 
     Args:
-        channel (int): The pin.
+        pin (int): The pin.
         level (int): The new level, LOW or HIGH.
 
     """
-    previous_level = _pin_state.levels.get(channel, LOW)
+    previous_level = _pin_state.levels.get(pin, LOW)
     new_level = HIGH if level else LOW
-    _pin_state.levels[channel] = new_level
+    _pin_state.levels[pin] = new_level
 
-    edge = _pin_state.event_edges.get(channel)
-    callback = _pin_state.event_callbacks.get(channel)
+    edge = _pin_state.event_edges.get(pin)
+    callback = _pin_state.event_callbacks.get(pin)
     if new_level == previous_level or edge is None or callback is None:
         return
 
     if edge in (BOTH, RISING if new_level == HIGH else FALLING):
-        callback(channel)
+        callback(pin)
 
 
 def get_pins() -> dict[int, PinStatus]:

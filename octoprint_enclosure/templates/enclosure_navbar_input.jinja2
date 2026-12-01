@@ -1,13 +1,12 @@
 <a href="#"
-   title="{{ _('Enclosure Temperatures') }}"
+   title="{{ _('Enclosure Sensors') }}"
    class="dropdown-toggle"
    data-toggle="dropdown"
-   data-bind="visible: $root.navbarTemperatureSensors().length > 0 && $root.hasStatusPermission()">
+   data-bind="visible: $root.navbarSensorInputs().length > 0 && $root.hasStatusPermission()">
     <i class="fa fa-fire"></i>
     <b class="caret"></b>
 </a>
-<ul class="dropdown-menu"
-    data-bind="foreach: $root.navbarTemperatureSensors()">
+<ul class="dropdown-menu" data-bind="foreach: $root.navbarSensorInputs()">
     <li>
         <a>
             <span data-bind="text: label"></span>

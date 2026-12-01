@@ -414,7 +414,7 @@ class EnclosurePlugin(
         self,
         _comm_instance: Any,  # noqa: ANN401 - connection type varies across OctoPrint versions
         _phase: str,
-        cmd: str,
+        gcode_line: str,
         _cmd_type: str | None,
         _gcode: str | None,
         *_args: Any,
@@ -425,14 +425,14 @@ class EnclosurePlugin(
         Args:
             _comm_instance (Any): The connection to the printer.
             _phase (str): The phase of the queue the line is in.
-            cmd (str): The G-code line.
+            gcode_line (str): The G-code line.
             _cmd_type (str | None): The type of the line, or None if it has none.
             _gcode (str | None): The G-code of the line, e.g. "M105", or None if it has none.
             *_args: Further positional arguments OctoPrint may pass.
             **_kwargs: Further keyword arguments OctoPrint may pass.
 
         """
-        self._enc_handler.handle(cmd)
+        self._enc_handler.handle(gcode_line)
 
     def hook_temperatures_received(
         self,
@@ -493,8 +493,8 @@ class EnclosurePlugin(
 
     def _apply_settings(self) -> None:
         # Release the pins of the inputs
-        self._gpio_inputs.clear()
-        self._sensors.clear()
+        self._gpio_inputs.release_pins()
+        self._sensors.release_pins()
 
         # Load the inputs, the outputs, the actions and the automations
         inputs_settings = self._enclosure_settings.rpi_inputs
@@ -507,7 +507,7 @@ class EnclosurePlugin(
         self._actions.load(actions_settings)
         self._automations.load(automations_settings, self._outputs)
 
-        # Check the links of the automations to the other entries
+        # Check the links of the automations to the other settings items
         self._automations.check_links(self._sensors, self._gpio_inputs, self._outputs, self._actions)
 
         # Set up the pins of the inputs

@@ -3,33 +3,33 @@
 <div id="enclosure-invalid-settings-alert"
      class="alert alert-error"
      data-bind="visible: invalidSettingsItemNames().length">
-    <strong>{{ _("Some items have invalid settings and don't work:") }}</strong>
+    <strong>{{ _("Some settings are invalid:") }}</strong>
     <span data-bind="text: invalidSettingsItemNames().join(', ')"></span>.
-    {{ _("Open the settings to see why.") }}
+    {{ _("Open the Enclosure plugin settings to see why.") }}
 </div>
 <!-- <pre data-bind="text: ko.toJSON($root.rpi_outputs(), null, 2)"></pre> -->
 <div class="row-fluid"
-     data-bind="visible: $root.temperatureSensors().length > 0">
-    <h4>{{ _("Temperature") }}</h4>
-    <!-- <pre data-bind="text: ko.toJSON($root.temperatureSensors(), null, 2)"></pre> -->
+     data-bind="visible: $root.sensorInputs().length > 0">
+    <h4>{{ _("Sensors") }}</h4>
+    <!-- <pre data-bind="text: ko.toJSON($root.sensorInputs(), null, 2)"></pre> -->
     <table id="enclosure-table" class="table table-bordered table-hover">
         <thead>
             <tr>
-                <th class="temperature_sensor"></th>
+                <th class="sensor"></th>
                 <th class="temperature_actual"
                     title="{{ _('Current actual temperature as reported by your sensor') }}">{{ _("Temperature") }}</th>
                 <th class="humidity_actual"
                     title="{{ _('Current humidity') }}"
                     data-bind="visible: $root.hasAnySensorWithHumidity()">{{ _("Humidity") }}</th>
                 <th class="thermostat" data-bind="visible: $root.hasAnyThermostat()">{{ _("Thermostat") }}</th>
-                <th class="temperature_target"
-                    title="{{ _('Current target temperature') }}"
+                <th class="thermostat-target"
+                    title="{{ _('Current target of the thermostat') }}"
                     data-bind="visible: $root.hasAnyThermostat()">{{ _("Target") }}</th>
             </tr>
         </thead>
-        <tbody data-bind="foreach: $root.tabTemperatureTableRows()">
+        <tbody data-bind="foreach: $root.tabSensorTableRows()">
             <tr>
-                <th class="temperature_sensor"
+                <th class="sensor"
                     data-bind="visible: first, text: sensor.label, attr: {title: sensor.label, rowspan: rowspan}"></th>
                 <td class="temperature_actual"
                     data-bind="visible: first, attr: {rowspan: rowspan}, with: sensor">
@@ -46,7 +46,7 @@
                 <th class="thermostat"
                     data-bind="visible: $root.hasAnyThermostat(), text: thermostat && thermostat.label(), attr: {title: thermostat && thermostat.label()}">
                 </th>
-                <td class="temperature_target"
+                <td class="thermostat-target"
                     data-bind="visible: $root.hasAnyThermostat(), with: thermostat">
                     <form class="form-inline"
                           style="margin:0"
@@ -90,7 +90,7 @@
         <div data-bind="if: output_type() == 'regular'">
             <h4>
                 <span data-bind="text: label"></span>
-                <span class="badge">{{ _("regular gpio") }}</span>
+                <span class="badge">{{ _("Switch") }}</span>
                 <span class="badge help-inline"
                       data-bind="text: on() ? '{{ _('on')|esq }}' : '{{ _('off')|esq }}', css: {'badge-success': on(), 'badge-important': !on()}"></span>
             </h4>
@@ -131,7 +131,7 @@
                        data-bind="enable: $root.hasOutputsControlPermission(), value: typed_duty_cycle, valueUpdate: 'input', attr: {placeholder: $root.shownDutyCycle(duty_cycle())}">
                 <button type="button"
                         class="btn btn-input-inc"
-                        data-bind="enable: $root.hasOutputsControlPermission() && !$root.hasActiveTemperatureCurve(index_id()) && typed_duty_cycle() !== '', click: $root.setDutyCycle, attr: {title: $root.hasActiveTemperatureCurve(index_id()) ? '{{ _('Temperature controlled PWM')|esq }}' : '{{ _('Set PWM')|esq }}'}">
+                        data-bind="enable: $root.hasOutputsControlPermission() && !$root.hasEnabledPwmTemperatureLinked(index_id()) && typed_duty_cycle() !== '', click: $root.setDutyCycle, attr: {title: $root.hasEnabledPwmTemperatureLinked(index_id()) ? '{{ _('Controlled by a PWM Linked to Temperature automation')|esq }}' : '{{ _('Set PWM')|esq }}'}">
                     <i class="fa fa-check"></i>
                 </button>
             </div>
@@ -188,12 +188,12 @@
         <div data-bind="if: action_type() == 'gcode_output'">
             <h4>
                 <span data-bind="text: label"></span>
-                <span class="badge">{{ _("gcode output") }}</span>
+                <span class="badge">{{ _("G-code") }}</span>
             </h4>
             <div>
                 <button type="button"
                         data-bind="enable: $root.canSendGcode(), click: $root.runAction"
-                        class="btn">{{ _("Send gcode") }}</button>
+                        class="btn">{{ _("Send G-code") }}</button>
             </div>
         </div>
         <div data-bind="if: action_type() == 'shell_output'">
@@ -210,7 +210,7 @@
         <div data-bind="if: action_type() == 'printer'">
             <h4>
                 <span data-bind="text: label"></span>
-                <span class="badge">{{ _("printer action") }}</span>
+                <span class="badge">{{ _("Printer") }}</span>
             </h4>
             <div>
                 <button type="button"
@@ -220,18 +220,18 @@
         </div>
     </div>
 </div>
-<div data-bind="foreach: $root.tabFilamentSensors()">
+<div data-bind="foreach: $root.tabFilamentRunoutAutomations()">
     <h4>
         <span data-bind="text: label"></span>
-        <span class="badge">{{ _("filament sensor") }}</span>
+        <span class="badge">{{ _("Filament Runout") }}</span>
         <a href="#"
-           data-bind="visible: $root.hasAutomationsEnablePermission(), click: $root.toggleAutomation, css: {'fa-toggle-on': enabled(), 'fa-toggle-off': !enabled()}, attr: {title: enabled() ? '{{ _('Disable Filament Sensor')|esq }}' : '{{ _('Enable Filament Sensor')|esq }}'}"
+           data-bind="visible: $root.hasAutomationsEnablePermission(), click: $root.toggleAutomation, css: {'fa-toggle-on': enabled(), 'fa-toggle-off': !enabled()}, attr: {title: enabled() ? '{{ _('Disable Filament Runout')|esq }}' : '{{ _('Enable Filament Runout')|esq }}'}"
            class="fa enclosure-link"></a>
         <span data-bind="visible: !$root.hasAutomationsEnablePermission(), css: {'fa-toggle-on': enabled(), 'fa-toggle-off': !enabled()}, attr: {title: enabled() ? '{{ _('Enabled')|esq }}' : '{{ _('Disabled')|esq }}'}"
               class="fa muted"></span>
     </h4>
 </div>
-<div data-bind="foreach: $root.tabAutomations()">
+<div data-bind="foreach: $root.tabOtherAutomations()">
     <h4>
         <span data-bind="text: label"></span>
         <span class="badge">{{ _("automation") }}</span>

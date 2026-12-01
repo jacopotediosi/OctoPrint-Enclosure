@@ -10,11 +10,11 @@ from octoprint_enclosure.utils import N_, LabeledEnum, LabeledValue
 class OutputType(LabeledEnum):
     """The type of an output."""
 
-    REGULAR = LabeledValue(value="regular", label=N_("Regular IO"))
+    SWITCH = LabeledValue(value="regular", label=N_("Switch"))
     PWM = LabeledValue(value="pwm", label="PWM")
-    NEOPIXEL_INDIRECT = LabeledValue(value="neopixel_indirect", label=N_("NeoPixel Indirect"))
-    NEOPIXEL_DIRECT = LabeledValue(value="neopixel_direct", label=N_("NeoPixel Direct"))
-    LEDSTRIP = LabeledValue(value="ledstrip", label=N_("RGB LED Strip"))
+    NEOPIXEL_INDIRECT = LabeledValue(value="neopixel_indirect", label=N_("NeoPixel (I2C microcontroller)"))
+    NEOPIXEL_DIRECT = LabeledValue(value="neopixel_direct", label=N_("NeoPixel (GPIO)"))
+    LEDSTRIP = LabeledValue(value="ledstrip", label=N_("Open-Smart RGB LED Strip"))
     THERMOSTAT = LabeledValue(value="temp_hum_control", label=N_("Thermostat"))
 
 
@@ -22,7 +22,7 @@ class OutputType(LabeledEnum):
 class OutputConfig(BaseConfig):
     """The configuration shared by all the outputs."""
 
-    type_field_name = "output_type"
+    variant_field_name = "output_type"
 
     index_id: int = config_field(label=N_("Id"), widget="id")
     """The id of the output."""

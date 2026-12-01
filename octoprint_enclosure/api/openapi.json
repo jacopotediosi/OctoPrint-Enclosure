@@ -128,7 +128,7 @@
             }
           },
           "404": {
-            "description": "No input is set up with that id.",
+            "description": "No input has that id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -282,7 +282,7 @@
             }
           },
           "422": {
-            "description": "The body is not a JSON object, or its attributes are unknown, missing or not valid, or the settings are not valid for an input with a temperature sensor.",
+            "description": "The body is not a JSON object, or its attributes are unknown, missing or not valid, or the settings are not valid for a sensor input.",
             "content": {
               "application/json": {
                 "schema": {
@@ -299,7 +299,7 @@
         "tags": [
           "Outputs"
         ],
-        "summary": "List the outputs that are set up, ordered by id, with their state.",
+        "summary": "List the outputs, ordered by id, with their state.",
         "description": "Needs the \"Status\" permission.",
         "operationId": "get_outputs",
         "security": [
@@ -383,7 +383,7 @@
             }
           },
           "404": {
-            "description": "No output is set up with that id.",
+            "description": "No output has that id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -498,7 +498,7 @@
             }
           },
           "404": {
-            "description": "No output is set up with that id.",
+            "description": "No output has that id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -619,7 +619,7 @@
             }
           },
           "404": {
-            "description": "No action is set up with that id.",
+            "description": "No action has that id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -671,7 +671,7 @@
             }
           },
           "404": {
-            "description": "No action is set up with that id.",
+            "description": "No action has that id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -688,7 +688,7 @@
         "tags": [
           "Automations"
         ],
-        "summary": "List the automations, ordered by id.",
+        "summary": "List the automations, enabled or not, ordered by id.",
         "description": "Needs the \"Status\" permission.",
         "operationId": "get_automations",
         "security": [
@@ -772,7 +772,7 @@
             }
           },
           "404": {
-            "description": "No automation is set up with that id.",
+            "description": "No automation has that id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -863,7 +863,7 @@
             }
           },
           "404": {
-            "description": "No automation is set up with that id.",
+            "description": "No automation has that id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -939,22 +939,22 @@
     "schemas": {
       "SensorInputResponse": {
         "type": "object",
-        "description": "An input with a temperature sensor, and its last reading.",
+        "description": "An input with an environmental sensor, and its last reading.",
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
             "enum": [
               "temperature_sensor"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           },
           "temperature": {
             "type": [
@@ -999,18 +999,18 @@
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
             "enum": [
               "gpio"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           },
           "active": {
             "type": [
@@ -1109,7 +1109,7 @@
               "show_graph_temp",
               "show_graph_humidity"
             ],
-            "description": "The settings of the input to test the sensor with: an item of `plugins.enclosure.rpi_inputs` in the OctoPrint settings (`GET /api/settings`). The other fields depend on `temp_sensor_type`."
+            "description": "The settings of the input to test the sensor with: a settings item of `plugins.enclosure.rpi_inputs` in the OctoPrint settings (`GET /api/settings`). The other fields depend on `temp_sensor_type`."
           }
         },
         "required": [
@@ -1134,24 +1134,24 @@
           "test_id"
         ]
       },
-      "RegularOutputResponse": {
+      "SwitchOutputResponse": {
         "type": "object",
         "description": "An output that is only on or off, like a relay.",
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
             "enum": [
               "regular"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           },
           "on": {
             "type": [
@@ -1174,18 +1174,18 @@
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
             "enum": [
               "pwm"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           },
           "on": {
             "type": [
@@ -1216,7 +1216,7 @@
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
@@ -1225,11 +1225,11 @@
               "neopixel_direct",
               "ledstrip"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           },
           "on": {
             "type": [
@@ -1260,18 +1260,18 @@
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
             "enum": [
               "temp_hum_control"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           },
           "on": {
             "type": [
@@ -1312,7 +1312,7 @@
         "description": "An output, and its state.",
         "oneOf": [
           {
-            "$ref": "#/components/schemas/RegularOutputResponse"
+            "$ref": "#/components/schemas/SwitchOutputResponse"
           },
           {
             "$ref": "#/components/schemas/PwmOutputResponse"
@@ -1362,7 +1362,7 @@
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
@@ -1371,11 +1371,11 @@
               "shell_output",
               "printer"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           }
         },
         "required": [
@@ -1390,21 +1390,21 @@
         "properties": {
           "id": {
             "type": "integer",
-            "description": "The id of the item, unique among the items of its kind."
+            "description": "The id of the settings item, unique among the settings items of its kind."
           },
           "type": {
             "type": "string",
             "enum": [
               "rule",
-              "filament",
+              "filament_runout",
               "pwm_temperature_linked",
-              "toggle_timer"
+              "on_off_cycle"
             ],
-            "description": "The type of the item."
+            "description": "The type of the settings item."
           },
           "label": {
             "type": "string",
-            "description": "The label given to the item."
+            "description": "The label given to the settings item."
           },
           "enabled": {
             "type": "boolean",

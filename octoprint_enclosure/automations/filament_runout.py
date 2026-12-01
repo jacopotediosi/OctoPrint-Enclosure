@@ -27,10 +27,10 @@ MIN_PRESENCE_SECONDS = 90
 
 
 @dataclass(frozen=True)
-class FilamentConfig(AutomationConfig, GpioInputTriggerConfig):
+class FilamentRunoutConfig(AutomationConfig, GpioInputTriggerConfig):
     """The configuration of an automation that runs an action when a sensor detects the end of the filament."""
 
-    type_help = N_(
+    help_text = N_(
         '<span class="label label-info">Info:</span> Runs the selected action when the sensor detects the end of the '
         "filament during a print, for example a G-code action that changes the filament or a printer action that "
         "pauses the print.",
@@ -43,10 +43,10 @@ class FilamentConfig(AutomationConfig, GpioInputTriggerConfig):
     """The id of the action run when the filament ends."""
 
 
-class FilamentAutomation(Automation[FilamentConfig]):
+class FilamentRunoutAutomation(Automation[FilamentRunoutConfig]):
     """An automation that runs an action when a sensor detects the end of the filament."""
 
-    config_class = FilamentConfig
+    config_class = FilamentRunoutConfig
 
     nested_item_lists = ()
 
@@ -56,11 +56,11 @@ class FilamentAutomation(Automation[FilamentConfig]):
     _present_since: float | None
     """When the filament was last found present, as a time.monotonic() timestamp, or None while it is missing."""
 
-    def __init__(self, config: FilamentConfig, trigger: GpioInputTrigger, logger: logging.Logger) -> None:
-        """Set up the filament detection automation.
+    def __init__(self, config: FilamentRunoutConfig, trigger: GpioInputTrigger, logger: logging.Logger) -> None:
+        """Create the filament runout automation.
 
         Args:
-            config (FilamentConfig): The configuration of the automation.
+            config (FilamentRunoutConfig): The configuration of the automation.
             trigger (GpioInputTrigger): The GPIO input of the sensor, with the edge that means that the filament is
                 missing.
             logger (logging.Logger): The logger to write to.
@@ -84,7 +84,7 @@ class FilamentAutomation(Automation[FilamentConfig]):
         logger: logging.Logger,
         setpoint_classes: Mapping[int, type[Setpoint]],
     ) -> Self:
-        config = FilamentConfig.from_settings(settings)
+        config = FilamentRunoutConfig.from_settings(settings)
         return cls(config, GpioInputTrigger(config), logger)
 
     def is_filament_missing(self, level: int) -> bool:
@@ -97,7 +97,7 @@ class FilamentAutomation(Automation[FilamentConfig]):
             bool: Whether the filament is missing.
 
         """
-        return self.trigger.matches(GpioEdgeEvent(self.trigger.config.input, level))
+        return self.trigger.fires_on(GpioEdgeEvent(self.trigger.config.input, level))
 
     def update_filament_presence(self, level: int) -> None:
         """Update since when the filament is present from a level of the input of the sensor.
@@ -124,7 +124,7 @@ class FilamentAutomation(Automation[FilamentConfig]):
         """
         present_since = self._present_since
         self._present_since = None
-        if not self.enabled or not printing or present_since is None:
+        if not printing or present_since is None:
             return False
 
         if time.monotonic() - present_since < MIN_PRESENCE_SECONDS:

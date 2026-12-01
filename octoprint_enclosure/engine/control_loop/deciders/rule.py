@@ -19,12 +19,12 @@ from octoprint_enclosure.automations import (
     RunActionReaction,
     TemperatureTrigger,
 )
-from octoprint_enclosure.engine.control_loop.messages import RunAutomationRuleReactions
+from octoprint_enclosure.engine.control_loop.messages import RunRuleReactions
 from octoprint_enclosure.inputs import GpioInputError, SensorInputError
 from octoprint_enclosure.notifications import NotificationType
 from octoprint_enclosure.outputs import OutputSetState
 
-from .base import Decision
+from .base import Decider
 
 if TYPE_CHECKING:
     import logging
@@ -41,8 +41,8 @@ if TYPE_CHECKING:
     from .output_control import OutputControl
 
 
-class AutomationRuleDecision(Decision):
-    """The decision regarding the automation rules."""
+class RuleDecider(Decider):
+    """Takes the decisions regarding the automation rules."""
 
     _sensors: Sensors
     _gpio_inputs: GpioInputs
@@ -70,10 +70,10 @@ class AutomationRuleDecision(Decision):
         put: Callable[[Message | AutomationEvent], object],
         logger: logging.Logger,
     ) -> None:
-        """Set up the decision regarding the automation rules.
+        """Create the decider regarding the automation rules.
 
         Args:
-            sensors (Sensors): The temperature sensors.
+            sensors (Sensors): The sensors.
             gpio_inputs (GpioInputs): The GPIO inputs.
             actions (Actions): The actions.
             automations (Automations): The automations.
@@ -103,8 +103,8 @@ class AutomationRuleDecision(Decision):
         pass
 
     @override
-    def react(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
-        """React to an automation event: run the rules that it starts, now or after their delay."""
+    def handle_automation_event(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
+        """Handle an automation event: run the rules whose trigger fires on it, now or after their delay."""
         if isinstance(event, GpioEdgeEvent):
             cause = f"GPIO input {event.input_id} going {'high' if event.level else 'low'}"
         elif isinstance(event, ReadingEvent):
@@ -125,7 +125,7 @@ class AutomationRuleDecision(Decision):
                 self._scheduler.schedule(
                     f"automation:{index_id}:delay",
                     delay_seconds,
-                    partial(self._put, RunAutomationRuleReactions(rule, event)),
+                    partial(self._put, RunRuleReactions(rule, event)),
                 )
             elif rule.conditions_satisfied(conditions_state):
                 self._logger.info("Automation %s triggered by %s", index_id, cause)
@@ -140,7 +140,7 @@ class AutomationRuleDecision(Decision):
             conditions_state (ConditionsState): The current state of the things that the automation conditions check.
 
         """
-        for rule in self._automations.get_all(RuleAutomation):
+        for rule in self._automations.get_enabled(RuleAutomation):
             # Skip the rules that are not on a GPIO input, and the delayed ones, that act some time after an edge
             trigger = rule.trigger
             is_delayed = rule.config.timing is RuleTiming.AT or (rule.config.delay or 0) > 0
@@ -159,9 +159,9 @@ class AutomationRuleDecision(Decision):
             if level is None:
                 continue
 
-            # React if the input level matches the trigger and the conditions of the rule are satisfied
-            level_matches = trigger.matches(GpioEdgeEvent(input_id, level))
-            if level_matches and rule.conditions_satisfied(conditions_state):
+            # React if the trigger fires on the input level and the conditions of the rule are satisfied
+            fires = trigger.fires_on(GpioEdgeEvent(input_id, level))
+            if fires and rule.conditions_satisfied(conditions_state):
                 for reaction in rule.reactions:
                     if isinstance(reaction, OutputControlReaction):
                         config = reaction.config
@@ -175,11 +175,11 @@ class AutomationRuleDecision(Decision):
                                 f"automation {rule.config.index_id}",
                             )
 
-    def run_reactions(self, message: RunAutomationRuleReactions, conditions_state: ConditionsState) -> None:
+    def run_reactions(self, message: RunRuleReactions, conditions_state: ConditionsState) -> None:
         """Run now the reactions of a rule whose delay is over, unless the rule changed meanwhile.
 
         Args:
-            message (RunAutomationRuleReactions): The rule as it was when its delay started, with what started it.
+            message (RunRuleReactions): The rule as it was when its delay started, with the event its trigger fired on.
             conditions_state (ConditionsState): The current state of the things that the automation conditions check.
 
         """
@@ -214,7 +214,7 @@ class AutomationRuleDecision(Decision):
         """
         read_by_a_rule = any(
             isinstance(rule.trigger, TemperatureTrigger) and rule.trigger.config.linked_temp_sensor == sensor_id
-            for rule in self._automations.get_all(RuleAutomation)
+            for rule in self._automations.get_enabled(RuleAutomation)
         )
         if not read_by_a_rule:
             return
@@ -290,12 +290,12 @@ class AutomationRuleDecision(Decision):
                 self._notifications.send(
                     NotificationType.GPIO_ACTION,
                     f"GPIO control action caused by input {input_label}. "
-                    f"Setting GPIO{config.controlled_io} to: {config.controlled_io_set_state.value}",
+                    f"Setting output {config.controlled_io} to: {config.controlled_io_set_state.value}",
                 )
             elif isinstance(action, GcodeAction):
                 self._notifications.send(
                     NotificationType.GPIO_ACTION,
-                    f"GPIO control action caused by input {input_label}. Sending GCODE command",
+                    f"GPIO control action caused by input {input_label}. Sending G-code command",
                 )
             elif isinstance(action, PrinterAction):
                 self._notifications.send(

@@ -26,21 +26,21 @@ class TemperatureTriggerConfig(BaseConfig):
     """The id of the input of the linked sensor."""
 
     alarm_set_temp: float = config_field(
-        label=N_("Set Temperature"),
-        help_text=N_("Temperature above which the automation runs."),
+        label=N_("Threshold"),
+        help_text=N_("Temperature above which the trigger fires."),
         widget="temperature",
     )
-    """The temperature above which the automation starts."""
+    """The temperature above which the trigger fires."""
 
     repeat_while_above: bool = config_field(
         default=False,
         label=N_("Repeat while above"),
         help_text=N_(
-            "Run the automation at every reading above the set temperature, instead of only when the temperature goes "
-            "above it the first time.",
+            "Run the reactions at every reading above the threshold, instead of only when the temperature goes above "
+            "it the first time.",
         ),
     )
-    """Whether the automation starts at every temperature reading above the threshold, instead of only when the
+    """Whether the trigger fires at every temperature reading above the threshold, instead of only when the
     temperature goes above it the first time."""
 
 
@@ -53,7 +53,7 @@ class TemperatureTrigger(Trigger[TemperatureTriggerConfig]):
     """Whether the last temperature read was above the threshold."""
 
     def __init__(self, config: TemperatureTriggerConfig) -> None:
-        """Set up the temperature automation trigger.
+        """Create the temperature automation trigger.
 
         Args:
             config (TemperatureTriggerConfig): The configuration of the automation trigger.
@@ -63,7 +63,7 @@ class TemperatureTrigger(Trigger[TemperatureTriggerConfig]):
         self._above = False
 
     @override
-    def matches(self, event: AutomationEvent) -> bool:
+    def fires_on(self, event: AutomationEvent) -> bool:
         if not isinstance(event, ReadingEvent) or event.index_id != self.config.linked_temp_sensor:
             return False
 

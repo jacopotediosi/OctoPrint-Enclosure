@@ -8,7 +8,7 @@ from .sensors import Sensors
 
 INPUTS: dict[InputType, type[GpioInputs | Sensors]] = {
     InputType.GPIO: GpioInputs,
-    InputType.TEMPERATURE_SENSOR: Sensors,
+    InputType.SENSOR: Sensors,
 }
 """The class implementing each type of input."""
 

@@ -192,7 +192,7 @@
 {% endmacro %}
 {% macro output_setpoint_widget(field) %}
     {% if field.device_types_by_measurement_type %}
-        {% set device_type = "$root.thermostatDeviceType(" ~ field.output_field ~ "())" %}
+        {% set device_type = "$root.settingsThermostatDeviceType(" ~ field.output_field ~ "())" %}
         <!-- ko if: {{ field.device_types_by_measurement_type.temperature|tojson }}.indexOf({{ device_type }}) >= 0 -->
         {{ temperature_input(field, false) }}
         <!-- /ko -->
@@ -264,7 +264,7 @@
     <div data-bind="foreach: {{ list_field.name }}">
         <div class="well well-small"
              data-bind="css: {'enclosure-invalid-settings': $root.isSettingsInvalid('{{ list_field.path }}', $data)}">
-            {{ form_fields(list_field.list_item_form) }}
+            {{ form_fields(list_field.nested_item_form) }}
             <div class="clearfix">
                 <a title="{{ _('Remove %(label)s', label=_(list_field.label)) }}"
                    class="btn btn-small btn-danger pull-right"
@@ -286,7 +286,7 @@
 {% endmacro %}
 {% macro form_fields(form) %}
     {% for field in form %}
-        {% if field.list_item_form is defined %}
+        {% if field.nested_item_form is defined %}
             {{ form_list(field) }}
         {% else %}
             {{ field_control_group(field) }}
@@ -296,8 +296,8 @@
         {% endif %}
     {% endfor %}
 {% endmacro %}
-{# GENERATED FORMS: ITEMS #}
-{% macro item_summary_part(field) %}
+{# GENERATED FORMS: SETTINGS ITEMS #}
+{% macro settings_item_summary_part(field) %}
     {% if field.choices is not none %}
         {# The label of each choice without the part in parentheses #}
         {% set labels = {} %}
@@ -310,45 +310,47 @@
         {% set text = (_(field.label) ~ " ")|tojson|forceescape ~ " + " ~ field.name ~ "()" %}
         {% set is_set = "[null, ''].indexOf(" ~ field.name ~ "()) < 0" %}
     {% endif %}
-    <span class="enclosure-item-summary-part"
+    <span class="enclosure-settings-item-summary-part"
           data-bind="visible: $root.isSettingsFieldVisible('{{ field.path }}', $data) && {{ is_set }}, text: {{ text }}"></span>
 {% endmacro %}
-{% macro item_summary(form) %}
+{% macro settings_item_summary(form) %}
     {% for field in form %}
-        {% if field.in_summary %}{{ item_summary_part(field) }}{% endif %}
+        {% if field.in_summary %}{{ settings_item_summary_part(field) }}{% endif %}
         {% for variant in field.variants|default([]) %}
-            {% set parts = item_summary(variant.form) %}
+            {% set parts = settings_item_summary(variant.form) %}
             {% if parts|trim %}
                 <span data-bind="if: {{ field.name }}() == {{ variant.value|tojson|forceescape }}">{{ parts }}</span>
             {% endif %}
         {% endfor %}
     {% endfor %}
 {% endmacro %}
-{% macro item_card(list_name) %}
+{% macro settings_item_card(list_name) %}
     {% set form = plugin_enclosure_settings_forms[list_name] %}
-    <div class="accordion-group enclosure-item"
+    <div class="accordion-group enclosure-settings-item"
          data-bind="css: {'enclosure-invalid-settings': $root.isSettingsInvalid('{{ list_name }}', $data)}">
         <div class="accordion-heading">
-            <a href="#" class="accordion-toggle" data-bind="click: $root.toggleItem">
+            <a href="#"
+               class="accordion-toggle"
+               data-bind="click: $root.toggleSettingsItem">
                 <i class="icon-fixed-width text-info"
-                   data-bind="css: $root.isItemOpen($data) ? 'icon-chevron-down' : 'icon-chevron-right'"></i>
+                   data-bind="css: $root.isSettingsItemOpen($data) ? 'icon-chevron-down' : 'icon-chevron-right'"></i>
                 <span class="badge badge-info" data-bind="text: index_id"></span>
-                <span class="enclosure-item-label" data-bind="text: label"></span>
-                <span class="muted enclosure-item-summary">{{ item_summary(form) }}</span>
+                <span class="enclosure-settings-item-label" data-bind="text: label"></span>
+                <span class="muted enclosure-settings-item-summary">{{ settings_item_summary(form) }}</span>
                 {% if "enabled" in form|map(attribute="name")|list %}
                     <span class="label"
                           data-bind="css: {'label-success': enabled(), 'label-important': !enabled()}, text: enabled() ? '{{ _('Enabled')|esq }}' : '{{ _('Disabled')|esq }}'"></span>
                 {% endif %}
             </a>
         </div>
-        <!-- ko if: $root.isItemOpen($data) -->
+        <!-- ko if: $root.isSettingsItemOpen($data) -->
         <div class="accordion-inner">
             {{ form_fields(form) }}
-            <div class="control-group enclosure-item-actions">
+            <div class="control-group enclosure-settings-item-buttons">
                 {% if caller is defined %}{{ caller() }}{% endif %}
                 <a title="{{ _('Remove') }}"
-                   class="btn btn-danger enclosure-item-remove"
-                   data-bind="click: function() { $root.removeItem('{{ list_name }}', $data) }">
+                   class="btn btn-danger enclosure-settings-item-remove"
+                   data-bind="click: function() { $root.removeSettingsItem('{{ list_name }}', $data) }">
                     <i class="icon-trash"></i>
                 </a>
             </div>

@@ -23,11 +23,11 @@ class GcodeParams(Dict[str, str]):
         raise ValueError(msg)
 
 
-def parse_gcode_params(command: str) -> GcodeParams:
+def parse_gcode_params(gcode_line: str) -> GcodeParams:
     """Read the parameters of a G-code line.
 
     Args:
-        command (str): The G-code line, e.g. "ENC O1 S1".
+        gcode_line (str): The G-code line, e.g. "ENC O1 S1".
 
     Returns:
         GcodeParams: The value of each parameter, by its letter in uppercase.
@@ -42,5 +42,5 @@ def parse_gcode_params(command: str) -> GcodeParams:
         ValueError: the W parameter is missing
 
     """
-    code = command.split(";", 1)[0]
-    return GcodeParams((token[0].upper(), token[1:]) for token in code.split()[1:])
+    without_comment = gcode_line.split(";", 1)[0]
+    return GcodeParams((token[0].upper(), token[1:]) for token in without_comment.split()[1:])

@@ -24,7 +24,7 @@ _ConfigT = TypeVar("_ConfigT", bound=BaseConfig)
 
 
 class Trigger(ABC, Generic[_ConfigT]):
-    """What starts an automation, generic over the type of its configuration."""
+    """The trigger of an automation, generic over the type of its configuration."""
 
     config_class: type[_ConfigT]
     """The dataclass of the configuration, whose fields are named like the keys of the settings of the automation."""
@@ -33,7 +33,7 @@ class Trigger(ABC, Generic[_ConfigT]):
     """The configuration of the automation trigger."""
 
     def __init__(self, config: _ConfigT) -> None:
-        """Set up the trigger.
+        """Create the trigger.
 
         Args:
             config (_ConfigT): The configuration of the automation trigger.
@@ -58,13 +58,13 @@ class Trigger(ABC, Generic[_ConfigT]):
         return cls(cls.config_class.from_settings(settings))
 
     @abstractmethod
-    def matches(self, event: AutomationEvent) -> bool:
-        """Check whether an event starts the automation.
+    def fires_on(self, event: AutomationEvent) -> bool:
+        """Check whether the trigger fires on an event.
 
         Args:
             event (AutomationEvent): What happened.
 
         Returns:
-            bool: Whether the event starts the automation.
+            bool: Whether the trigger fires on the event.
 
         """

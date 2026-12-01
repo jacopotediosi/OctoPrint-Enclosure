@@ -17,18 +17,18 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class ToggleTimerConfig(AutomationConfig, OutputSetpointConfig):
+class OnOffCycleConfig(AutomationConfig, OutputSetpointConfig):
     """The configuration of an automation that turns an output on and off in turn."""
 
-    type_help = N_(
+    help_text = N_(
         '<span class="label label-info">Info:</span> Turns an output on and off in turn, on for the on time and off '
         "for the off time.",
     )
 
-    output: OutputId = config_field(label=N_("Controlled IO"), help_text=N_("Output to turn on and off in turn."))
+    output: OutputId = config_field(label=N_("Output"), help_text=N_("Output to turn on and off in turn."))
     """The id of the output to control."""
 
-    toggle_timer_on: float = config_field(
+    on_seconds: float = config_field(
         label=N_("On Time"),
         help_text=N_("Seconds the output stays on."),
         unit="s",
@@ -36,7 +36,7 @@ class ToggleTimerConfig(AutomationConfig, OutputSetpointConfig):
     )
     """The seconds the output stays on."""
 
-    toggle_timer_off: float = config_field(
+    off_seconds: float = config_field(
         label=N_("Off Time"),
         help_text=N_("Seconds the output stays off."),
         unit="s",
@@ -45,19 +45,19 @@ class ToggleTimerConfig(AutomationConfig, OutputSetpointConfig):
     """The seconds the output stays off."""
 
 
-class ToggleTimerAutomation(Automation[ToggleTimerConfig]):
+class OnOffCycleAutomation(Automation[OnOffCycleConfig]):
     """An automation that turns an output on and off in turn."""
 
-    config_class = ToggleTimerConfig
+    config_class = OnOffCycleConfig
 
     _running: bool
     """Whether the output is being turned on and off in turn."""
 
-    def __init__(self, config: ToggleTimerConfig, logger: logging.Logger, conditions: Sequence[Condition] = ()) -> None:
-        """Set up the toggle timer automation.
+    def __init__(self, config: OnOffCycleConfig, logger: logging.Logger, conditions: Sequence[Condition] = ()) -> None:
+        """Create the on/off cycle automation.
 
         Args:
-            config (ToggleTimerConfig): The configuration of the automation.
+            config (OnOffCycleConfig): The configuration of the automation.
             logger (logging.Logger): The logger to write to.
             conditions (Sequence[Condition]): What must be true for the automation to act.
 

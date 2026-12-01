@@ -15,18 +15,18 @@ if TYPE_CHECKING:
     from octoprint.plugin import PluginSettings
 
 
-def migrate(settings: PluginSettings, logger: logging.Logger) -> None:
+def migrate(plugin_settings: PluginSettings, logger: logging.Logger) -> None:
     """Migrate the settings to version 10.
 
     Args:
-        settings (PluginSettings): The settings to migrate, updated in place.
+        plugin_settings (PluginSettings): The settings to migrate, updated in place.
         logger (logging.Logger): The logger to write to.
 
     """
     logger = logger.getChild("v10")
 
-    rpi_inputs = settings.get(["rpi_inputs"])
-    rpi_outputs = settings.get(["rpi_outputs"])
+    rpi_inputs = plugin_settings.get(["rpi_inputs"])
+    rpi_outputs = plugin_settings.get(["rpi_outputs"])
 
     new_input_defaults = {
         "temp_i2c_bus": 1,
@@ -55,5 +55,5 @@ def migrate(settings: PluginSettings, logger: logging.Logger) -> None:
         for key, value in new_output_defaults.items():
             rpi_output.setdefault(key, value)
 
-    settings.set(["rpi_inputs"], rpi_inputs)
-    settings.set(["rpi_outputs"], rpi_outputs)
+    plugin_settings.set(["rpi_inputs"], rpi_inputs)
+    plugin_settings.set(["rpi_outputs"], rpi_outputs)

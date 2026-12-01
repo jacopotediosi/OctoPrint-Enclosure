@@ -15,7 +15,7 @@ class Mqtt:
     """The MQTT broker the MQTT plugin is connected to."""
 
     def __init__(self, plugin_manager: PluginManager, logger: logging.Logger) -> None:
-        """Set up the publishing through the MQTT plugin.
+        """Create the MQTT broker.
 
         Args:
             plugin_manager (PluginManager): The OctoPrint plugin manager.
@@ -42,7 +42,7 @@ class Mqtt:
         self._mqtt_publish = helpers["mqtt_publish"]
 
     def publish_sensor_reading(self, sensor_label: str, temperature: float | None, humidity: float | None) -> None:
-        """Publish the latest reading of a temperature sensor, with None for the values it doesn't measure."""
+        """Publish the latest reading of a sensor, with None for the values it doesn't measure."""
         if self._mqtt_publish is None:
             return
 

@@ -8,7 +8,7 @@ from typing_extensions import override
 from octoprint_enclosure.automations import PwmTemperatureLinkedAutomation, ReadingEvent
 from octoprint_enclosure.outputs import OutputSetState, PwmSetpoint
 
-from .base import Decision
+from .base import Decider
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -19,10 +19,10 @@ if TYPE_CHECKING:
     from .output_control import OutputControl
 
 
-class PwmCurveDecision(Decision):
-    """The decision regarding the PWM curves.
+class PwmTemperatureLinkedDecider(Decider):
+    """Takes the decisions regarding the PWM outputs linked to a temperature.
 
-    Each curve sets the duty cycle of a PWM output based on a temperature read by a sensor.
+    Each automation sets the duty cycle of a PWM output based on a temperature read by a sensor.
     """
 
     _automations: Automations
@@ -30,7 +30,7 @@ class PwmCurveDecision(Decision):
     _logger: logging.Logger
 
     def __init__(self, automations: Automations, output_control: OutputControl, logger: logging.Logger) -> None:
-        """Set up the decision regarding the PWM curves automations.
+        """Create the decider regarding the PWM linked to temperature automations.
 
         Args:
             automations (Automations): The automations.
@@ -47,7 +47,7 @@ class PwmCurveDecision(Decision):
         self._set_duty_cycles(readings, None, conditions_state)
 
     @override
-    def react(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
+    def handle_automation_event(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
         if isinstance(event, ReadingEvent):
             self._set_duty_cycles({event.index_id: event.reading}, event.index_id, conditions_state)
 
@@ -57,14 +57,14 @@ class PwmCurveDecision(Decision):
         sensor_id: int | None,
         conditions_state: ConditionsState,
     ) -> None:
-        for automation in self._automations.get_all(PwmTemperatureLinkedAutomation):
-            # A curve drives the PWM only while its conditions are satisfied
+        for automation in self._automations.get_enabled(PwmTemperatureLinkedAutomation):
+            # An automation drives the PWM only while its conditions are satisfied
             if not automation.conditions_satisfied(conditions_state):
                 if automation.is_running:
                     self._stop_and_turn_off(automation)
                 continue
 
-            # Skip the curves that are not linked to the sensor with the new reading
+            # Skip the automations that are not linked to the sensor with the new reading
             if sensor_id is not None and automation.config.linked_temp_sensor != sensor_id:
                 continue
 

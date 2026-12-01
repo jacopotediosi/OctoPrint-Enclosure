@@ -52,7 +52,7 @@ class Scheduler:
     _thread: threading.Thread
 
     def __init__(self, logger: logging.Logger) -> None:
-        """Set up the scheduler and start its thread.
+        """Create the scheduler and start its thread.
 
         Args:
             logger (logging.Logger): The logger to write to.

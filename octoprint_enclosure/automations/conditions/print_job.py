@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 class PrintJobConditionConfig(ConditionConfig):
     """The configuration of an automation condition on the print job."""
 
-    type_help = N_(
+    help_text = N_(
         '<span class="label label-info">Info:</span> The automation acts only while a print job is running, or only '
         "while none is.",
     )

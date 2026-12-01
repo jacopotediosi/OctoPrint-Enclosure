@@ -20,24 +20,24 @@ from octoprint_enclosure.automations import (
 from octoprint_enclosure.engine.control_loop.messages import (
     ControlOutput,
     NewReading,
-    RunAutomationRuleReactions,
+    RunRuleReactions,
     SensorFailed,
     SetAutomationEnabled,
     SettingsLoaded,
     Started,
-    SwitchToggleTimerOutput,
+    SwitchOnOffCycleOutput,
     Tick,
     UpdateUi,
 )
 from octoprint_enclosure.inputs import Reading, SensorInputError
 from octoprint_enclosure.notifications import NotificationType
 
-from .automation_rules import AutomationRuleDecision
-from .filament_sensors import FilamentSensorDecision
+from .filament_runout import FilamentRunoutDecider
+from .on_off_cycle import OnOffCycleDecider
 from .output_control import OutputControl
-from .pwm_curves import PwmCurveDecision
-from .thermostats import ThermostatDecision
-from .toggle_timers import ToggleTimerDecision
+from .pwm_temperature_linked import PwmTemperatureLinkedDecider
+from .rule import RuleDecider
+from .thermostat import ThermostatDecider
 
 if TYPE_CHECKING:
     import logging
@@ -58,11 +58,11 @@ if TYPE_CHECKING:
     from octoprint_enclosure.outputs import Outputs
     from octoprint_enclosure.settings import Settings
 
-    from .base import Decision
+    from .base import Decider
 
 
-class Decisions:
-    """The decisions of the plugin.
+class Dispatcher:
+    """Passes each message of the Control Loop to the deciders.
 
     Each message of the Control Loop is handled here, on the Control Loop thread. This is the only place that says
     what is decided for each message, and in which order.
@@ -84,13 +84,13 @@ class Decisions:
     """The current state of the things that the automation conditions check."""
 
     _output_control: OutputControl
-    _thermostat_decision: ThermostatDecision
-    _pwm_curve_decision: PwmCurveDecision
-    _toggle_timer_decision: ToggleTimerDecision
-    _filament_sensor_decision: FilamentSensorDecision
-    _automation_rule_decision: AutomationRuleDecision
-    _decisions: tuple[Decision, ...]
-    """The decisions, in the order in which they are taken."""
+    _thermostat_decider: ThermostatDecider
+    _pwm_temperature_linked_decider: PwmTemperatureLinkedDecider
+    _on_off_cycle_decider: OnOffCycleDecider
+    _filament_runout_decider: FilamentRunoutDecider
+    _rule_decider: RuleDecider
+    _deciders: tuple[Decider, ...]
+    """The deciders, in the order in which they decide."""
 
     _handlers: dict[type, Callable[[Any], None]]
     """The methods that handle the control loop messages and the automation events, by their type."""
@@ -114,12 +114,12 @@ class Decisions:
         put: Callable[[Message | AutomationEvent], object],
         logger: logging.Logger,
     ) -> None:
-        """Set up the decisions.
+        """Create the dispatcher and the deciders.
 
         Args:
-            sensors (Sensors): The temperature sensors.
+            sensors (Sensors): The sensors.
             gpio_inputs (GpioInputs): The GPIO inputs.
-            sensor_poller (SensorPoller): The poller of the temperature sensors.
+            sensor_poller (SensorPoller): The poller of the sensors.
             outputs (Outputs): The outputs.
             actions (Actions): The actions.
             automations (Automations): The automations.
@@ -146,45 +146,45 @@ class Decisions:
         self._frontend = frontend
         self._settings = settings
         self._thermostats = thermostats
-        self._logger = logger.getChild("Decisions")
+        self._logger = logger.getChild("Dispatcher")
 
         self._conditions_state = ConditionsState()
 
-        self._thermostat_decision = ThermostatDecision(
+        self._thermostat_decider = ThermostatDecider(
             sensor_poller,
             output_executor,
             printer,
             thermostats,
-            self._get_child_logger(ThermostatDecision),
+            self._get_child_logger(ThermostatDecider),
         )
         self._output_control = OutputControl(
             outputs,
             output_executor,
             thermostats,
-            self._thermostat_decision,
+            self._thermostat_decider,
             self._get_child_logger(OutputControl),
         )
-        self._pwm_curve_decision = PwmCurveDecision(
+        self._pwm_temperature_linked_decider = PwmTemperatureLinkedDecider(
             automations,
             self._output_control,
-            self._get_child_logger(PwmCurveDecision),
+            self._get_child_logger(PwmTemperatureLinkedDecider),
         )
-        self._toggle_timer_decision = ToggleTimerDecision(
+        self._on_off_cycle_decider = OnOffCycleDecider(
             automations,
             scheduler,
             self._output_control,
             put,
-            self._get_child_logger(ToggleTimerDecision),
+            self._get_child_logger(OnOffCycleDecider),
         )
-        self._filament_sensor_decision = FilamentSensorDecision(
+        self._filament_runout_decider = FilamentRunoutDecider(
             gpio_inputs,
             actions,
             automations,
             notifications,
             printer,
-            self._get_child_logger(FilamentSensorDecision),
+            self._get_child_logger(FilamentRunoutDecider),
         )
-        self._automation_rule_decision = AutomationRuleDecision(
+        self._rule_decider = RuleDecider(
             sensors,
             gpio_inputs,
             actions,
@@ -194,14 +194,14 @@ class Decisions:
             settings,
             self._output_control,
             put,
-            self._get_child_logger(AutomationRuleDecision),
+            self._get_child_logger(RuleDecider),
         )
-        self._decisions = (
-            self._thermostat_decision,
-            self._pwm_curve_decision,
-            self._toggle_timer_decision,
-            self._filament_sensor_decision,
-            self._automation_rule_decision,
+        self._deciders = (
+            self._thermostat_decider,
+            self._pwm_temperature_linked_decider,
+            self._on_off_cycle_decider,
+            self._filament_runout_decider,
+            self._rule_decider,
         )
 
         self._handlers = {
@@ -209,13 +209,13 @@ class Decisions:
             NewReading: self._handle_new_reading,
             SensorFailed: self._handle_sensor_failed,
             SettingsLoaded: self._handle_settings_loaded,
-            GpioEdgeEvent: self._react,
+            GpioEdgeEvent: self._handle_automation_event,
             OctoprintEvent: self._handle_octoprint_event,
             Tick: self._handle_tick,
             ControlOutput: self._handle_control_output,
             SetAutomationEnabled: self._handle_set_automation_enabled,
-            RunAutomationRuleReactions: self._handle_run_automation_rule_reactions,
-            SwitchToggleTimerOutput: self._handle_switch_toggle_timer_output,
+            RunRuleReactions: self._handle_run_rule_reactions,
+            SwitchOnOffCycleOutput: self._handle_switch_on_off_cycle_output,
             UpdateUi: self._handle_update_ui,
         }
 
@@ -240,7 +240,7 @@ class Decisions:
         self._conditions_state.print_job_running = bool(self._printer.is_printing() or self._printer.is_paused())
         self._decide()
 
-        self._automation_rule_decision.apply_gpio_input_levels(self._conditions_state)
+        self._rule_decider.apply_gpio_input_levels(self._conditions_state)
 
     def _handle_new_reading(self, message: NewReading) -> None:
         # Get the reading of the sensor
@@ -249,8 +249,8 @@ class Decisions:
         except SensorInputError:
             reading = Reading()
 
-        # React to the reading
-        self._react(ReadingEvent(message.sensor_id, reading))
+        # Pass the reading to the deciders
+        self._handle_automation_event(ReadingEvent(message.sensor_id, reading))
 
         # Update readings in the UI
         self._frontend.update_inputs()
@@ -266,7 +266,7 @@ class Decisions:
                 self._mqtt.publish_sensor_reading(label, temperature, reading.humidity)
 
     def _handle_sensor_failed(self, message: SensorFailed) -> None:
-        self._automation_rule_decision.notify_sensor_failure(message.sensor_id)
+        self._rule_decider.notify_sensor_failure(message.sensor_id)
 
     def _handle_settings_loaded(self, _message: SettingsLoaded) -> None:
         self._thermostats.load()
@@ -290,8 +290,8 @@ class Decisions:
             )
             self._decide()
 
-        # React to the event
-        self._react(event)
+        # Pass the event to the deciders
+        self._handle_automation_event(event)
 
         # Notify the end of the print
         if event.name == Events.PRINT_DONE and event.payload is not None:
@@ -307,9 +307,9 @@ class Decisions:
 
     def _handle_control_output(self, message: ControlOutput) -> None:
         try:
-            self._output_control.control(message.index_id, message.state, message.setpoint, message.origin)
+            self._output_control.control(message.index_id, message.set_state, message.setpoint, message.origin)
             if message.resume_print_at_target:
-                self._thermostat_decision.wait_for_target(message.index_id)
+                self._thermostat_decider.wait_for_target(message.index_id)
         finally:
             if message.done is not None:
                 self._output_executor.run_after_commands(message.done.set)
@@ -328,11 +328,11 @@ class Decisions:
                 message.done.set()
         self._decide()
 
-    def _handle_run_automation_rule_reactions(self, message: RunAutomationRuleReactions) -> None:
-        self._automation_rule_decision.run_reactions(message, self._conditions_state)
+    def _handle_run_rule_reactions(self, message: RunRuleReactions) -> None:
+        self._rule_decider.run_reactions(message, self._conditions_state)
 
-    def _handle_switch_toggle_timer_output(self, message: SwitchToggleTimerOutput) -> None:
-        self._toggle_timer_decision.switch_output(message, self._conditions_state)
+    def _handle_switch_on_off_cycle_output(self, message: SwitchOnOffCycleOutput) -> None:
+        self._on_off_cycle_decider.switch_output(message, self._conditions_state)
 
     def _handle_update_ui(self, _message: UpdateUi) -> None:
         self._frontend.update_inputs()
@@ -342,18 +342,18 @@ class Decisions:
     def _decide(self) -> None:
         readings = self._sensor_poller.get_readings()
 
-        for decision in self._decisions:
+        for decider in self._deciders:
             try:
-                decision.decide(readings, self._conditions_state)
+                decider.decide(readings, self._conditions_state)
             except Exception:
-                self._logger.exception("Error in %s while deciding", type(decision).__name__)
+                self._logger.exception("Error in %s while deciding", type(decider).__name__)
 
-    def _react(self, event: AutomationEvent) -> None:
-        for decision in self._decisions:
+    def _handle_automation_event(self, event: AutomationEvent) -> None:
+        for decider in self._deciders:
             try:
-                decision.react(event, self._conditions_state)
+                decider.handle_automation_event(event, self._conditions_state)
             except Exception:
-                self._logger.exception("Error in %s while reacting to %s", type(decision).__name__, event)
+                self._logger.exception("Error in %s while handling %s", type(decider).__name__, event)
 
     def _get_child_logger(self, child_class: type) -> logging.Logger:
         return self._logger.getChild(child_class.__name__)

@@ -24,7 +24,7 @@ class BaseApi(octoprint.plugin.BlueprintPlugin):
     _logger: logging.Logger
 
     def __init__(self, plugin_context: PluginContext) -> None:
-        """Set up the API.
+        """Create the API.
 
         Args:
             plugin_context (PluginContext): The plugin context.

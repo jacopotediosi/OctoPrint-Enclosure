@@ -19,12 +19,12 @@ _ActionT = TypeVar("_ActionT", bound=Action)
 
 
 class _InvalidAction(Action[ActionConfig]):
-    """An action that can't be set up."""
+    """An invalid action."""
 
     config_class = ActionConfig
 
     reason: str
-    """Why the action can't be set up."""
+    """Why the action is invalid."""
 
     def __init__(
         self,
@@ -57,7 +57,7 @@ class Actions:
     """The action with each id."""
 
     def __init__(self, printer: PrinterInterface, frontend: Frontend, logger: logging.Logger) -> None:
-        """Set up the actions, with none until some settings are loaded.
+        """Create the actions, with none until some settings are loaded.
 
         Args:
             printer (PrinterInterface): The OctoPrint printer interface.
@@ -94,7 +94,7 @@ class Actions:
         self._actions = actions
 
     def get(self, index_id: int, action_class: type[_ActionT]) -> _ActionT:
-        """Get an action that is set up.
+        """Get a valid action.
 
         Args:
             index_id (int): The id of the action.
@@ -104,7 +104,7 @@ class Actions:
             _ActionT: The action.
 
         Raises:
-            ActionError: If no action of that class is set up with that id.
+            ActionError: If no action has that id, or it is invalid, or it isn't of that class.
 
         """
         action = self._actions.get(index_id)
@@ -114,11 +114,11 @@ class Actions:
         if isinstance(action, action_class):
             return action
 
-        msg = "The action is not set up"
+        msg = "No action has that id" if action is None else "The action is of another type"
         raise ActionError(msg)
 
     def get_all(self, action_class: type[_ActionT]) -> list[_ActionT]:
-        """Get the actions that are set up, having a certain class.
+        """Get the valid actions having a certain class.
 
         Args:
             action_class (type[_ActionT]): The class the actions must be an instance of.
@@ -153,7 +153,7 @@ class Actions:
             Action: The action run.
 
         Raises:
-            ActionError: If no action of that class is set up with that id.
+            ActionError: If no action has that id, or it is invalid, or it isn't of that class.
             Exception: If the action can't be run.
 
         """

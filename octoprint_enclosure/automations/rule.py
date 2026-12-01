@@ -39,15 +39,15 @@ class RuleTiming(LabeledEnum):
 class RuleConfig(AutomationConfig):
     """The configuration of an automation rule."""
 
-    type_help = N_(
-        '<span class="label label-info">Info:</span> Does something when its trigger happens, for example controls an '
+    help_text = N_(
+        '<span class="label label-info">Info:</span> Does something when its trigger fires, for example controls an '
         "output when a button connected to a GPIO input is pressed, or when the temperature goes above a threshold.",
     )
 
-    type_field_name = "trigger_type"
+    variant_field_name = "trigger_type"
 
-    trigger_type: TriggerType = config_field(label=N_("Trigger"), in_summary=True)
-    """The type of the trigger of the rule."""
+    trigger_type: TriggerType = config_field(label=N_("Trigger Type"), in_summary=True)
+    """The type of the trigger of the automation rule."""
 
     timing: RuleTiming = config_field(
         default=RuleTiming.NOW,
@@ -59,17 +59,17 @@ class RuleConfig(AutomationConfig):
     delay: Optional[float] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and float | None fails on Python < 3.10
         default=0,
         label=N_("Delay"),
-        help_text=N_("Seconds to wait after the trigger before running the reactions."),
+        help_text=N_("Seconds to wait after the trigger fires before running the reactions."),
         unit="s",
         min_value=0,
         visible_if={"timing": ["delay"]},
     )
-    """The seconds to wait after the trigger before running the reactions, or None if the rule doesn't run after a
-    delay."""
+    """The seconds to wait after the trigger fires before running the reactions, or None if the rule doesn't run after
+    a delay."""
 
     at: TimeOfDay = config_field(
         label=N_("At"),
-        help_text=N_("Time of day: the reactions run the next time it comes after the trigger."),
+        help_text=N_("Time of day: the reactions run the next time it comes after the trigger fires."),
         visible_if={"timing": ["at"]},
     )
     """The time of day, as HH:MM, at which to run the reactions, or empty if the rule doesn't run at a time of day."""
@@ -87,11 +87,11 @@ class RuleConfig(AutomationConfig):
 
 
 class RuleAutomation(Automation[RuleConfig]):
-    """An automation that reacts to a trigger, with one or more reactions, when its conditions are satisfied."""
+    """An automation that runs one or more reactions when its trigger fires and its conditions are satisfied."""
 
     config_class = RuleConfig
 
-    config_type_classes = TRIGGERS
+    variant_classes = TRIGGERS
 
     nested_item_lists = (
         *Automation.nested_item_lists,
@@ -99,12 +99,12 @@ class RuleAutomation(Automation[RuleConfig]):
             settings_key="reactions",
             item_label=N_("Reaction"),
             shared_item_config_class=ReactionConfig,
-            item_type_classes=REACTIONS,
+            variant_classes=REACTIONS,
         ),
     )
 
     _trigger: Trigger
-    """What starts the rule."""
+    """The trigger of the rule."""
 
     reactions: list[Reaction]
     """What the rule does, in order."""
@@ -117,11 +117,11 @@ class RuleAutomation(Automation[RuleConfig]):
         reactions: list[Reaction],
         logger: logging.Logger,
     ) -> None:
-        """Set up the automation rule.
+        """Create the automation rule.
 
         Args:
             config (RuleConfig): The configuration of the automation rule.
-            trigger (Trigger): What starts the automation rule.
+            trigger (Trigger): The trigger of the automation rule.
             conditions (list[Condition]): What must be true when the reactions run.
             reactions (list[Reaction]): What the automation rule does, in order.
             logger (logging.Logger): The logger to write to.
@@ -134,7 +134,7 @@ class RuleAutomation(Automation[RuleConfig]):
     @property
     @override
     def trigger(self) -> Trigger:
-        """What starts the rule."""
+        """The trigger of the rule."""
         return self._trigger
 
     @property

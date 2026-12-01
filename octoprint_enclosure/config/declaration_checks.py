@@ -44,15 +44,15 @@ def check_declarations(config_class: type[BaseConfig]) -> None:
         declared_fields.update(vars(mro_class).get("__dataclass_fields__", {}))
     declared_fields.update({name: value for name, value in vars(config_class).items() if isinstance(value, Field)})
 
-    # Check type help
-    type_help = vars(config_class).get("type_help", "")
-    if type_help and not type_help.rstrip().endswith("."):
-        problems.append("type_help has no final period")
+    # Check help text
+    help_text = vars(config_class).get("help_text", "")
+    if help_text and not help_text.rstrip().endswith("."):
+        problems.append("help_text has no final period")
 
-    # Check type field name
-    type_field_name = vars(config_class).get("type_field_name", "")
-    if type_field_name and type_field_name not in field_names:
-        problems.append(f"type_field_name is not the name of a field: {type_field_name!r}")
+    # Check variant field name
+    variant_field_name = vars(config_class).get("variant_field_name", "")
+    if variant_field_name and variant_field_name not in field_names:
+        problems.append(f"variant_field_name is not the name of a field: {variant_field_name!r}")
 
     # Check fields
     field_types: dict[str, FieldType] = {}

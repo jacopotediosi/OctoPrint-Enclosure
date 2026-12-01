@@ -18,14 +18,14 @@ class InputType(LabeledEnum):
     """The type of an input."""
 
     GPIO = LabeledValue(value="gpio", label=N_("GPIO Input / Filament Sensor"))
-    TEMPERATURE_SENSOR = LabeledValue(value="temperature_sensor", label=N_("Temperature Sensor"))
+    SENSOR = LabeledValue(value="temperature_sensor", label=N_("Environmental Sensor"))
 
 
 @dataclass(frozen=True)
 class InputConfig(BaseConfig):
     """The configuration shared by all the inputs."""
 
-    type_field_name = "input_type"
+    variant_field_name = "input_type"
 
     index_id: int = config_field(label=N_("Id"), widget="id")
     """The id of the input."""

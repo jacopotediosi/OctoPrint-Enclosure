@@ -12,19 +12,19 @@ Also, be aware that upgrading from versions lower than 4.00 will **DELETE** all 
 **Control pretty much everything that you might want to do on your raspberry pi / octoprint / enclosure**
 
 Here is a list of possibilities:
-* Add temperature sensors on your enclosure or near your printer
+* Add sensors on your enclosure or near your printer
 * Add active heaters on your enclosure and keep the temperature nice and high for large ABS
 * PWM controlled outputs
 * PWM controlled outputs based on temperature sensor
 * Active cooling for good PLA printing
 * Schedule GPIO's to turn on and off with a fixed period of time during printing.
 * Mechanical buttons to pause and resume printer jobs
-* Mechanical buttons to send GCODE to the printer
+* Mechanical buttons to send G-code to the printer
 * Mechanical buttons to control raspberry pi GPIO
 * Multiple filament sensors for dual or more extruders
 * Alarm when enclosure temperature reaches some sort of value
 * Notifications using IFTTT when events happen (temperature trigger / print events / etc)
-* Add sub-menus on navbar to quick access outputs and temperature sensors
+* Add sub-menus on navbar to quick access outputs and sensors
 
 Check pictures on thingiverse: http://www.thingiverse.com/thing:2245493
 
@@ -34,13 +34,13 @@ Install the plugin using the Plugin Manager bundled with OctoPrint, you can sear
 
 ## Hardware
 
-This plugin support many hardware temperature sensors, led, relays, heater...
+This plugin support many hardware sensors, led, relays, heater...
 
-Here are detailed instructions on how to setup them.
+Here are detailed instructions on how to set them up.
 
-### Temperature sensors
+### Environmental Sensors
 
-To control the enclosure temperature or get temperature triggered events, you need to install and configure a temperature sensor. This plugin can support DHT11, DHT22, AM2302, DS18B20, SI7021, BME280 and TMP102 temperature sensors.
+To control the enclosure temperature or get temperature triggered events, you need to install and configure a temperature sensor. This plugin can support DHT11, DHT22, AM2302, DS18B20, SI7021, BME280 and TMP102 sensors.
 
 
 #### DHT11, DHT22 and AM2302 sensors
@@ -91,7 +91,7 @@ The response will either have `YES` or `NO` at the end of the first line. If it 
 
 Copy the serial number, you will need to configure the plugin.  Note that for the serial number includes the `28-`, for example `28-0000069834ff`.
 
-The DS18B20 needs a pullup resistor on the data pin. On modern Pi models, you can use a resistor built into the Pi, configured in software. To do this, set the "Input Pull Resistor" option to "Input Pullup". If this doesn't work, you need to use a 4.7K to 10K resistor from the data pin to VCC.
+The DS18B20 needs a pullup resistor on the data pin. On modern Pi models, you can use a resistor built into the Pi, configured in software. To do this, set the "Pull Resistor" option to "Input Pullup". If this doesn't work, you need to use a 4.7K to 10K resistor from the data pin to VCC.
 
 #### SI7021, BME280, TMP102 and MCP9808 sensors
 
@@ -190,13 +190,13 @@ For heating my enclosure I got a $15 lasko inside my enclosure. I opened it and 
 
 You can get a [USB Mini Desktop Fan](https://www.amazon.com/gp/product/B00WM7TRTY?ie=UTF8&tag=3dpstuff-20&camp=1789&linkCode=xm2&creativeASIN=B00WM7TRTY) and control it over a relay.
 
-### Filament sensor
+### Filament runout
 
 You have the ability to add a filament sensor to the enclosure: when you run out of filament during a print, it runs the action you choose, for example a G-code action that changes the filament (such as `M600`) or a printer action that pauses the print. It can be any type of filament sensor, the sensor should connect to ground if is set as an "active low" when the filament run out or 3.3v if the sensor is set as "active high" when detected the end of filament, it does not matter if it is normally open or closed, that will only interfere on your wiring. I'm using the following sensor:
 
 http://www.thingiverse.com/thing:1698397
 
-The end of the filament counts once per change: the sensor fires again only after the filament has been in place for 90 seconds, and it does not fire while the print is paused in OctoPrint.
+The end of the filament counts once per change: it counts again only after the filament has been in place for 90 seconds, and it does not count while the print is paused in OctoPrint.
 
 ## Plugin configuration
 
@@ -208,30 +208,30 @@ Outputs are meant to control THINGS (temperature, lights, locker, extra enclosur
 
 Outputs can be set to the following types:
 
-* Regular GPIO
+* Switch
 * PWM GPIO
 * Neopixel Control via Microcontroller
 * Neopixel Control directly from raspberry pi
 * Thermostats, for temperature and humidity
 * Temperature Alarm
-* Gcode Output
+* G-code Output
 
 Most outputs create UI elements on enclosure plugin tab that let you set values / turn on or off gpios etc. You have the ability to automatically turn on or off outputs when the printer starts or finishes. You can even specify a hour on HH:MM 24 hour format, events will only be schedule when the print starts, and will only be triggered for the very next time that hour occur.
 
 Temperature Alarm will control another GPIO output after a certain temperature is met. This is useful if you want to add some sort of alarm near your printer, or even build some fire extinguisher on your enclosure. Note that I'm not responsible for any damage caused by fires, you should have proper smoke detectors on your house installed by professionals.
 
-Inputs are methods that trigger actions or input values to the plugin (temperature sensor, GPIO trigger)
+Inputs are methods that trigger actions or input values to the plugin (sensor, GPIO trigger)
 
 Inputs can be of two different types:
 
-* Temperature Sensors
+* Environmental Sensors
 * GPIO
 
-Temperature Sensors will be used to input temperature and humidity data, they can be linked to a especial output like a thermostat and a temperature alarm.
+Environmental Sensors will be used to input temperature and humidity data, they can be linked to a especial output like a thermostat and a temperature alarm.
 
 GPIO inputs will trigger events for the plugin, this feature can be used to add buttons to the enclosure and cause pressing those buttons to act on the printer or other pre-configured outputs.
 
-A GPIO input starts automations. A rule can turn on, turn off or toggle an output, so mechanical buttons can control your lights or fan instead of the OctoPrint interface, run a G-code or shell action, or pause, resume and cancel the print. A Filament Sensor automation runs the action you choose when the input detects the end of the filament: set up the input according to your sensor, for example, if it connects to ground when the filament runs out, choose pull-up resistors and the falling edge.
+A GPIO input can be the trigger of automations. A rule can turn on, turn off or toggle an output, so mechanical buttons can control your lights or fan instead of the OctoPrint interface, run a G-code or shell action, or pause, resume and cancel the print. A Filament Runout automation runs the action you choose when the input detects the end of the filament: set up the input according to your sensor, for example, if it connects to ground when the filament runs out, choose pull-up resistors and the falling edge.
 You can also add mechanical buttons to pause, resume and change filaments near your printer for convenience.
 
 ## Advanced Area
@@ -240,7 +240,7 @@ If you want to enable notifications check the following [issue](https://github.c
 
 You can read the state and control outputs, actions and automations using a simple API. It is described by an [OpenAPI document](octoprint_enclosure/api/openapi.json), that the plugin also serves at `<OctoPrint URL>/plugin/enclosure/openapi.json` and that any OpenAPI viewer can show.
 
-Or use [g-code](https://github.com/vitormhenrique/OctoPrint-Enclosure/wiki/G-CODE-Control) commands
+Or use [G-code](https://github.com/vitormhenrique/OctoPrint-Enclosure/wiki/G-CODE-Control) commands
 
 ### Tab Order
 

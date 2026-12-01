@@ -23,10 +23,10 @@ class ConditionType(LabeledEnum):
 class ConditionConfig(BaseConfig):
     """The configuration shared by all the automation conditions."""
 
-    type_field_name = "condition_type"
+    variant_field_name = "condition_type"
 
-    condition_type: ConditionType = config_field(default=ConditionType.PRINT_JOB, label=N_("Condition"))
-    """The type of the condition."""
+    condition_type: ConditionType = config_field(default=ConditionType.PRINT_JOB, label=N_("Condition Type"))
+    """The type of the automation condition."""
 
 
 _ConfigT = TypeVar("_ConfigT", bound=ConditionConfig)
@@ -42,7 +42,7 @@ class Condition(ABC, Generic[_ConfigT]):
     """The configuration of the automation condition."""
 
     def __init__(self, config: _ConfigT) -> None:
-        """Set up the automation condition.
+        """Create the automation condition.
 
         Args:
             config (_ConfigT): The configuration of the automation condition.

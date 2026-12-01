@@ -10,9 +10,9 @@ and two lists are added, `actions` (run on request) and `automations` (act by th
 The automations are new, and come in four types:
 - "rule": a trigger (e.g., a GPIO edge, a temperature, an OctoPrint event), optional conditions (e.g., "print_job":
   only while printing) and reactions (e.g., "output_control": set an output; "run_action": run an action);
-- "filament": a filament sensor that runs an action when the filament ends;
+- "filament_runout": a filament sensor that runs an action when the filament ends;
 - "pwm_temperature_linked": the duty cycle of a PWM follows the temperature of a sensor;
-- "toggle_timer": an output switches on and off in turn.
+- "on_off_cycle": an output switches on and off in turn.
 """
 
 from __future__ import annotations
@@ -29,18 +29,18 @@ if TYPE_CHECKING:
     from octoprint.plugin import PluginSettings
 
 
-def migrate(settings: PluginSettings, logger: logging.Logger) -> None:
+def migrate(plugin_settings: PluginSettings, logger: logging.Logger) -> None:
     """Migrate the settings to version 11.
 
     Args:
-        settings (PluginSettings): The settings to migrate, updated in place.
+        plugin_settings (PluginSettings): The settings to migrate, updated in place.
         logger (logging.Logger): The logger to write to.
 
     """
     logger = logger.getChild("v11")
 
-    rpi_inputs = settings.get(["rpi_inputs"])
-    rpi_outputs = settings.get(["rpi_outputs"])
+    rpi_inputs = plugin_settings.get(["rpi_inputs"])
+    rpi_outputs = plugin_settings.get(["rpi_outputs"])
 
     # The actions and the automations are new in version 11
     actions: list[dict] = []
@@ -48,34 +48,34 @@ def migrate(settings: PluginSettings, logger: logging.Logger) -> None:
 
     _remove_runtime_values_saved_by_mistake(rpi_inputs, rpi_outputs)
     _move_gcode_and_shell_outputs_to_actions(rpi_outputs, actions)
-    _convert_controlled_io_level_to_state(rpi_inputs, rpi_outputs, actions)
+    _convert_controlled_io_level_to_set_state(rpi_inputs, rpi_outputs, actions)
     _convert_gpio_input_effects_to_automations(rpi_inputs, rpi_outputs, actions, automations)
-    _move_filament_gcode_to_action(automations, actions, settings)
+    _move_filament_gcode_to_action(automations, actions, plugin_settings)
     _move_temperature_alarms_to_automations(rpi_outputs, automations)
     _fill_empty_labels(rpi_inputs, rpi_outputs, actions, automations)
     _move_pwm_temperature_curves_to_automations(rpi_outputs, automations)
     _move_toggle_timers_to_automations(rpi_outputs, automations)
     _replace_thermostat_no_maximum_temperature_with_null(rpi_outputs)
-    _convert_temperatures_to_celsius(rpi_inputs, rpi_outputs, automations, settings)
+    _convert_temperatures_to_celsius(rpi_inputs, rpi_outputs, automations, plugin_settings)
     _convert_auto_startup_shutdown_to_automations(rpi_outputs, automations)
-    _remove_keys_of_other_item_kinds(rpi_outputs, actions, automations)
+    _remove_keys_of_other_settings_item_kinds(rpi_outputs, actions, automations)
     _replace_empty_numbers_with_zero(rpi_outputs, automations)
-    _move_neopixel_dma_to_each_output(rpi_outputs, settings)
-    _remove_use_sudo(settings)
-    _convert_board_pins_to_bcm(rpi_inputs, rpi_outputs, settings)
+    _move_neopixel_dma_to_each_output(rpi_outputs, plugin_settings)
+    _remove_use_sudo(plugin_settings)
+    _convert_board_pins_to_bcm(rpi_inputs, rpi_outputs, plugin_settings)
     _swap_i2c_data_of_active_low_outputs(rpi_outputs)
     _convert_i2c_numbers_to_hexadecimal(rpi_inputs, rpi_outputs)
     _replace_empty_values_with_defaults(rpi_inputs, rpi_outputs, actions, automations)
 
-    settings.set(["rpi_inputs"], rpi_inputs)
-    settings.set(["rpi_outputs"], rpi_outputs)
-    settings.set(["actions"], actions)
-    settings.set(["automations"], automations)
+    plugin_settings.set(["rpi_inputs"], rpi_inputs)
+    plugin_settings.set(["rpi_outputs"], rpi_outputs)
+    plugin_settings.set(["actions"], actions)
+    plugin_settings.set(["automations"], automations)
 
 
-def _new_id(items: list[dict]) -> int:
-    """Return the next free id for `items`: the highest id plus one, or 1 if the list is empty."""
-    return max((_to_int(item.get("index_id")) for item in items), default=0) + 1
+def _new_id(settings_items: list[dict]) -> int:
+    """Return the next free id for `settings_items`: the highest id plus one, or 1 if the list is empty."""
+    return max((_to_int(settings_item.get("index_id")) for settings_item in settings_items), default=0) + 1
 
 
 def _to_float(value: Any) -> float:  # noqa: ANN401 - value is purposely untyped
@@ -122,7 +122,7 @@ def _remove_runtime_values_saved_by_mistake(rpi_inputs: list[dict], rpi_outputs:
 
 
 def _move_gcode_and_shell_outputs_to_actions(rpi_outputs: list[dict], actions: list[dict]) -> None:
-    """Move the G-code and shell script items from `rpi_outputs` to `actions`.
+    """Move the G-code and shell script settings items from `rpi_outputs` to `actions`.
 
     A G-code or a shell script to run on demand used to be saved as an output, with `output_type` "gcode_output" or
     "shell_output". Each keeps its id and keys; `output_type` is renamed `action_type`, with the same value.
@@ -134,7 +134,11 @@ def _move_gcode_and_shell_outputs_to_actions(rpi_outputs: list[dict], actions: l
         action["action_type"] = action.pop("output_type")
 
 
-def _convert_controlled_io_level_to_state(rpi_inputs: list[dict], rpi_outputs: list[dict], actions: list[dict]) -> None:
+def _convert_controlled_io_level_to_set_state(
+    rpi_inputs: list[dict],
+    rpi_outputs: list[dict],
+    actions: list[dict],
+) -> None:
     """Replace `controlled_io_set_value`, an electrical level, with `controlled_io_set_state`, on/off/toggle.
 
     What an input or a temperature alarm did to the output it controls used to be saved as the level to write on its
@@ -143,15 +147,15 @@ def _convert_controlled_io_level_to_state(rpi_inputs: list[dict], rpi_outputs: l
     looks up the controlled output.
     """
     active_low_by_id = {_to_int(output.get("index_id")): bool(output.get("active_low")) for output in rpi_outputs}
-    for item_settings in [*rpi_inputs, *rpi_outputs]:
-        set_value = item_settings.pop("controlled_io_set_value", "low")
+    for settings_item in [*rpi_inputs, *rpi_outputs]:
+        set_value = settings_item.pop("controlled_io_set_value", "low")
         if set_value == "toggle":
             set_state = "toggle"
         else:
             high = set_value != "low"
-            active_low = active_low_by_id.get(_to_int(item_settings.get("controlled_io")), False)
+            active_low = active_low_by_id.get(_to_int(settings_item.get("controlled_io")), False)
             set_state = "on" if high != active_low else "off"
-        item_settings["controlled_io_set_state"] = set_state
+        settings_item["controlled_io_set_state"] = set_state
     for action in actions:
         action.pop("controlled_io_set_value", None)
 
@@ -162,18 +166,18 @@ def _convert_gpio_input_effects_to_automations(
     actions: list[dict],
     automations: list[dict],
 ) -> None:
-    """Turn what each GPIO input triggered into an automation started by that input.
+    """Turn what each GPIO input triggered into an automation whose trigger fires on that input.
 
     The effect used to be saved on the input itself: `action_type` "output_control" with the output to control in
     `controlled_io`, or "printer_control" with the command to run in `printer_action` (pause, resume, filament change,
     "stop_temp_hum_control"). Now an input only reports the edges of its pin, and the effect is an automation with a
     new id and the label of the input:
     - a controlled output: an automation rule with an "output_control" reaction, or a "run_action" reaction when the
-      output was a G-code or shell script item;
+      output was a G-code or shell script settings item;
     - a printer command: an automation rule running a new "printer" action with that command;
     - "stop_temp_hum_control": an automation rule turning off every heater and, among the other thermostats, those whose
       `auto_shutdown` is on when the migration runs;
-    - a filament sensor: a "filament" automation, enabled as the sensor was.
+    - a filament sensor: a "filament_runout" automation, enabled as the sensor was.
     """
     action_ids = {_to_int(action.get("index_id")) for action in actions}
     thermostat_ids_to_turn_off = [
@@ -221,7 +225,7 @@ def _convert_gpio_input_effects_to_automations(
         reactions = [reaction]
         if action_type == "printer_control" and printer_action == "filament":
             # Filament sensor
-            automation["automation_type"] = "filament"
+            automation["automation_type"] = "filament_runout"
             automation["show_in_tab"] = True
             if filament_sensor_enabled is not None:
                 automation["enabled"] = filament_sensor_enabled
@@ -247,7 +251,7 @@ def _convert_gpio_input_effects_to_automations(
                 },
             )
         elif action_type == "output_control" and _to_int(controlled_io) in action_ids:
-            # Output control of an item which was an output and now is an action (gcode, shell script)
+            # Output control of a settings item which was an output and now is an action (gcode, shell script)
             reaction["reaction_type"] = "run_action"
             reaction["action"] = controlled_io
         else:
@@ -263,18 +267,24 @@ def _convert_gpio_input_effects_to_automations(
         automations.append(automation)
 
 
-def _move_filament_gcode_to_action(automations: list[dict], actions: list[dict], settings: PluginSettings) -> None:
+def _move_filament_gcode_to_action(
+    automations: list[dict],
+    actions: list[dict],
+    plugin_settings: PluginSettings,
+) -> None:
     """Turn the global filament change G-code into an action, and give it to every filament automation.
 
     Every filament sensor used to send the same global `filament_sensor_gcode`. Now each sensor runs an action chosen
     for it, so the G-code becomes a "Filament change" G-code action that every migrated sensor runs.
     """
-    filament_automations = [automation for automation in automations if automation.get("automation_type") == "filament"]
+    filament_automations = [
+        automation for automation in automations if automation.get("automation_type") == "filament_runout"
+    ]
 
     if filament_automations:
         action_id = _new_id(actions)
 
-        gcode = settings.get(["filament_sensor_gcode"])
+        gcode = plugin_settings.get(["filament_sensor_gcode"])
         if gcode is None:
             # A missing key means the G-code was never changed; use the default of version 10 then.
             gcode = (
@@ -307,7 +317,7 @@ def _move_filament_gcode_to_action(automations: list[dict], actions: list[dict],
         for automation in filament_automations:
             automation["action"] = action_id
 
-    settings.remove(["filament_sensor_gcode"])
+    plugin_settings.remove(["filament_sensor_gcode"])
 
 
 def _move_temperature_alarms_to_automations(rpi_outputs: list[dict], automations: list[dict]) -> None:
@@ -348,18 +358,18 @@ def _fill_empty_labels(
 ) -> None:
     """Give a label to every input, output, action and automation saved without one.
 
-    The label could be left empty. Version 11 needs it and would reject the item, so an empty or missing label becomes
-    the kind of the item and its id, e.g. "Output 3".
+    The label could be left empty. Version 11 needs it and would reject the settings item, so an empty or missing label
+    becomes the kind of the settings item and its id, e.g. "Output 3".
     """
-    for kind, items in (
+    for kind, settings_items in (
         ("Input", rpi_inputs),
         ("Output", rpi_outputs),
         ("Action", actions),
         ("Automation", automations),
     ):
-        for item in items:
-            if item.get("label") in ("", None):
-                item["label"] = f"{kind} {_to_int(item.get('index_id'))}"
+        for settings_item in settings_items:
+            if settings_item.get("label") in ("", None):
+                settings_item["label"] = f"{kind} {_to_int(settings_item.get('index_id'))}"
 
 
 def _move_pwm_temperature_curves_to_automations(rpi_outputs: list[dict], automations: list[dict]) -> None:
@@ -391,8 +401,8 @@ def _move_toggle_timers_to_automations(rpi_outputs: list[dict], automations: lis
     """Move the toggle timer of the outputs to automations.
 
     A regular or PWM output with `toggle_timer` on used to cycle on and off during a print, for `toggle_timer_on` and
-    `toggle_timer_off` seconds, and the tab showed a "Time Toggle" badge. The cycle now lives in a "toggle_timer"
-    automation, so the output holds only its hardware.
+    `toggle_timer_off` seconds, and the tab showed a "Time Toggle" badge. The cycle now lives in an "on_off_cycle"
+    automation, with the seconds in `on_seconds` and `off_seconds`, so the output holds only its hardware.
     """
     for rpi_output in rpi_outputs:
         if rpi_output.get("output_type") not in ("regular", "pwm") or not rpi_output.get("toggle_timer"):
@@ -400,13 +410,13 @@ def _move_toggle_timers_to_automations(rpi_outputs: list[dict], automations: lis
 
         automation = {
             "index_id": _new_id(automations),
-            "label": f"Toggle {rpi_output.get('label')} while printing",
-            "automation_type": "toggle_timer",
+            "label": f"Cycle {rpi_output.get('label')} on and off while printing",
+            "automation_type": "on_off_cycle",
             "show_in_tab": True,
             "conditions": [{"condition_type": "print_job", "printing": True}],
             "output": rpi_output.get("index_id"),
-            "toggle_timer_on": rpi_output.get("toggle_timer_on", 0),
-            "toggle_timer_off": rpi_output.get("toggle_timer_off", 0),
+            "on_seconds": rpi_output.get("toggle_timer_on", 0),
+            "off_seconds": rpi_output.get("toggle_timer_off", 0),
         }
         if rpi_output.get("output_type") == "pwm":
             automation["duty_cycle"] = _to_float(rpi_output.get("default_duty_cycle"))
@@ -428,7 +438,7 @@ def _convert_temperatures_to_celsius(
     rpi_inputs: list[dict],
     rpi_outputs: list[dict],
     automations: list[dict],
-    settings: PluginSettings,
+    plugin_settings: PluginSettings,
 ) -> None:
     """Replace the per-sensor `use_fahrenheit` with one `temperature_unit` global setting.
 
@@ -449,7 +459,7 @@ def _convert_temperatures_to_celsius(
 
     # Set the new global temperature unit, based on which one the sensors utilize the most
     new_unit_should_be_fahrenheit = len(fahrenheit_sensor_ids) > len(celsius_sensor_ids)
-    settings.set(
+    plugin_settings.set(
         ["temperature_unit"],
         (TemperatureUnit.FAHRENHEIT if new_unit_should_be_fahrenheit else TemperatureUnit.CELSIUS).value,
     )
@@ -491,7 +501,7 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
     holds only its hardware:
 
     - every output gets a print start and a print end rule, enabled as the old flags were;
-      a delay or a time of day adds a "print_job" condition, so that the rule cannot fire outside the print;
+      a delay or a time of day adds a "print_job" condition, so that the reactions cannot run outside the print;
     - `shutdown_on_failed` adds the cancel and failure events to the print end rule; a thermostat with a delayed end
       rule gets a separate, immediate "on print failure" rule, so that a heater never stays on after a failure;
     - `shutdown_on_error` and `startup_with_server` become rules only when on;
@@ -502,7 +512,7 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
     def add_rule(
         rpi_output: dict,
         events: list[str],
-        state: str,
+        set_state: str,
         *,
         enabled: bool,
         show_in_tab: bool = False,
@@ -535,7 +545,7 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
         # Append the automation rule
         rule = {
             "index_id": _new_id(automations),
-            "label": f"Turn {state} {rpi_output.get('label')} {label_suffixes.get(tuple(events), '')}".strip(),
+            "label": f"Turn {set_state} {rpi_output.get('label')} {label_suffixes.get(tuple(events), '')}".strip(),
             "automation_type": "rule",
             "enabled": enabled,
             "show_in_tab": show_in_tab,
@@ -549,7 +559,7 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
                 {
                     "reaction_type": "output_control",
                     "controlled_io": rpi_output.get("index_id"),
-                    "controlled_io_set_state": state,
+                    "controlled_io_set_state": set_state,
                     **(setpoint or {}),
                 },
             ],
@@ -656,8 +666,12 @@ def _convert_auto_startup_shutdown_to_automations(rpi_outputs: list[dict], autom
             add_rule(rpi_output, ["Startup"], "on", enabled=True, setpoint=on_setpoint)
 
 
-def _remove_keys_of_other_item_kinds(rpi_outputs: list[dict], actions: list[dict], automations: list[dict]) -> None:
-    """Remove from each settings item the keys of the other kinds of item.
+def _remove_keys_of_other_settings_item_kinds(
+    rpi_outputs: list[dict],
+    actions: list[dict],
+    automations: list[dict],
+) -> None:
+    """Remove from each settings item the keys of the other kinds of settings item.
 
     Version 10 gave every output every key, because the settings page needed them all. From version 11 an output holds
     only its hardware: it drops the keys of the actions, alarms, curves, toggle timers and automatic fields, which now
@@ -720,7 +734,7 @@ def _remove_keys_of_other_item_kinds(rpi_outputs: list[dict], actions: list[dict
             "at",
             "reactions",
         },
-        "filament": {"input", "edge", "action"},
+        "filament_runout": {"input", "edge", "action"},
         "pwm_temperature_linked": {
             "output",
             "linked_temp_sensor",
@@ -729,7 +743,7 @@ def _remove_keys_of_other_item_kinds(rpi_outputs: list[dict], actions: list[dict
             "temperature_b",
             "duty_b",
         },
-        "toggle_timer": {"output", "toggle_timer_on", "toggle_timer_off", "duty_cycle", "color", "target"},
+        "on_off_cycle": {"output", "on_seconds", "off_seconds", "duty_cycle", "color", "target"},
     }
     for automation in automations:
         keys_to_keep = common_automation_keys | automation_keys_by_type[automation["automation_type"]]
@@ -740,51 +754,55 @@ def _remove_keys_of_other_item_kinds(rpi_outputs: list[dict], actions: list[dict
 def _replace_empty_numbers_with_zero(rpi_outputs: list[dict], automations: list[dict]) -> None:
     """Replace the numbers saved empty with 0.
 
-    Version 10 read an empty or missing number as 0. Version 11 reads numbers strictly and would reject the item, so
-    the fields that could be left blank must be set to 0.
+    Version 10 read an empty or missing number as 0. Version 11 reads numbers strictly and would reject the settings
+    item, so the fields that could be left blank must be set to 0.
     """
-    number_keys_by_item_type = {
+    number_keys_by_settings_item_type = {
         "temp_hum_control": ("temp_ctr_deadband",),
         "pwm_temperature_linked": ("temperature_a", "duty_a", "temperature_b", "duty_b"),
-        "toggle_timer": ("toggle_timer_on", "toggle_timer_off"),
+        "on_off_cycle": ("on_seconds", "off_seconds"),
     }
-    for item_settings in [*rpi_outputs, *automations]:
-        item_type = item_settings.get("output_type") or item_settings.get("automation_type") or ""
-        for key in number_keys_by_item_type.get(item_type, ()):
-            if item_settings.get(key) in ("", None):
-                item_settings[key] = 0
+    for settings_item in [*rpi_outputs, *automations]:
+        settings_item_type = settings_item.get("output_type") or settings_item.get("automation_type") or ""
+        for key in number_keys_by_settings_item_type.get(settings_item_type, ()):
+            if settings_item.get(key) in ("", None):
+                settings_item[key] = 0
 
 
-def _move_neopixel_dma_to_each_output(rpi_outputs: list[dict], settings: PluginSettings) -> None:
+def _move_neopixel_dma_to_each_output(rpi_outputs: list[dict], plugin_settings: PluginSettings) -> None:
     """Move the NeoPixel DMA channel from the global `neopixel_dma` to each output.
 
     One channel used to serve every NeoPixel driven by the Raspberry Pi. Now each output has its own `neopixel_dma`, so
     that two outputs can use different channels: it gets the old global value, or 10 (the default) if it was never
     set, and the global key is removed.
     """
-    neopixel_dma = settings.get_int(["neopixel_dma"])
+    neopixel_dma = plugin_settings.get_int(["neopixel_dma"])
     for rpi_output in rpi_outputs:
         rpi_output["neopixel_dma"] = 10 if neopixel_dma is None else neopixel_dma
-    settings.remove(["neopixel_dma"])
+    plugin_settings.remove(["neopixel_dma"])
 
 
-def _remove_use_sudo(settings: PluginSettings) -> None:
+def _remove_use_sudo(plugin_settings: PluginSettings) -> None:
     """Remove the global `use_sudo` setting.
 
     The user used to choose whether the sensor and NeoPixel scripts ran with sudo. The plugin now decides by itself
     what needs root, so the key goes.
     """
-    settings.remove(["use_sudo"])
+    plugin_settings.remove(["use_sudo"])
 
 
-def _convert_board_pins_to_bcm(rpi_inputs: list[dict], rpi_outputs: list[dict], settings: PluginSettings) -> None:
+def _convert_board_pins_to_bcm(
+    rpi_inputs: list[dict],
+    rpi_outputs: list[dict],
+    plugin_settings: PluginSettings,
+) -> None:
     """Convert every GPIO physical pin number to BCM and remove the global `use_board_pin_number` setting.
 
     Pins could be numbered by their position on the header (BOARD). Version 11 uses BCM only.
     The pins of the GPIO inputs and of the outputs on a pin are converted; a BOARD position that
     is not a GPIO (power or ground) becomes empty.
     """
-    if settings.get_boolean(["use_board_pin_number"]):
+    if plugin_settings.get_boolean(["use_board_pin_number"]):
         # The pin_to_gpio_rev3 table of RPi.GPIO (source/common.c)
         board_to_bcm = {
             3: 2, 5: 3, 7: 4, 8: 14, 10: 15, 11: 17, 12: 18, 13: 27, 15: 22, 16: 23, 18: 24, 19: 10, 21: 9,
@@ -804,7 +822,7 @@ def _convert_board_pins_to_bcm(rpi_inputs: list[dict], rpi_outputs: list[dict], 
             if uses_pin and pin > 0:
                 rpi_output["gpio_pin"] = board_to_bcm.get(pin, "")
 
-    settings.remove(["use_board_pin_number"])
+    plugin_settings.remove(["use_board_pin_number"])
 
 
 def _swap_i2c_data_of_active_low_outputs(rpi_outputs: list[dict]) -> None:
@@ -836,14 +854,14 @@ def _convert_i2c_numbers_to_hexadecimal(rpi_inputs: list[dict], rpi_outputs: lis
         "gpio_i2c_data_off",
         "gpio_i2c_register_status",
     )
-    for items, keys in ((rpi_inputs, input_keys), (rpi_outputs, output_keys)):
-        for item in items:
+    for settings_items, keys in ((rpi_inputs, input_keys), (rpi_outputs, output_keys)):
+        for settings_item in settings_items:
             for key in keys:
                 try:
-                    number = int(item.get(key, ""))
+                    number = int(settings_item.get(key, ""))
                 except (TypeError, ValueError, OverflowError):
                     continue
-                item[key] = f"{number:x}"
+                settings_item[key] = f"{number:x}"
 
 
 def _replace_empty_values_with_defaults(
@@ -854,8 +872,8 @@ def _replace_empty_values_with_defaults(
 ) -> None:
     """Write the default of the fields that are saved empty or missing and that version 11 needs set.
 
-    Version 10 read an empty or missing value of these fields as their default. Version 11 would reject the item, so
-    the default is written.
+    Version 10 read an empty or missing value of these fields as their default. Version 11 would reject the settings
+    item (for a reaction, its automation), so the default is written.
     """
     sensor_input_defaults = {
         "input_pull_resistor": "none",
@@ -872,14 +890,14 @@ def _replace_empty_values_with_defaults(
     sensor_inputs = [rpi_input for rpi_input in rpi_inputs if rpi_input.get("input_type") == "temperature_sensor"]
     reactions = [reaction for automation in automations for reaction in automation.get("reactions", [])]
 
-    for items, defaults in (
+    for saved_dicts, defaults in (
         (sensor_inputs, sensor_input_defaults),
         (rpi_outputs, output_defaults),
         (actions, action_defaults),
         (automations, automation_defaults),
         (reactions, reaction_defaults),
     ):
-        for item in items:
+        for saved_dict in saved_dicts:
             for key, value in defaults.items():
-                if item.get(key) in ("", None):
-                    item[key] = value
+                if saved_dict.get(key) in ("", None):
+                    saved_dict[key] = value

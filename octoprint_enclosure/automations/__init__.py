@@ -2,11 +2,11 @@ from .automations import Automations
 from .base import Automation, AutomationError
 from .conditions_state import ConditionsState
 from .events import AutomationEvent, GpioEdgeEvent, OctoprintEvent, ReadingEvent
-from .filament import FilamentAutomation
+from .filament_runout import FilamentRunoutAutomation
+from .on_off_cycle import OnOffCycleAutomation
 from .pwm_temperature_linked import PwmTemperatureLinkedAutomation
 from .reactions import OutputControlReaction, Reaction, RunActionReaction
 from .rule import RuleAutomation, RuleTiming
-from .toggle_timer import ToggleTimerAutomation
 from .triggers import GpioInputTrigger, TemperatureTrigger
 
 __all__ = [
@@ -15,10 +15,11 @@ __all__ = [
     "AutomationEvent",
     "Automations",
     "ConditionsState",
-    "FilamentAutomation",
+    "FilamentRunoutAutomation",
     "GpioEdgeEvent",
     "GpioInputTrigger",
     "OctoprintEvent",
+    "OnOffCycleAutomation",
     "OutputControlReaction",
     "PwmTemperatureLinkedAutomation",
     "Reaction",
@@ -27,5 +28,4 @@ __all__ = [
     "RuleTiming",
     "RunActionReaction",
     "TemperatureTrigger",
-    "ToggleTimerAutomation",
 ]

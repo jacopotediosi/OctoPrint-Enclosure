@@ -16,29 +16,29 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class RegularConfig(SwitchConfig):
-    """The configuration of a regular output."""
+class SwitchOutputConfig(SwitchConfig):
+    """The configuration of a switch output."""
 
 
 @dataclass(frozen=True)
-class RegularSetpoint(Setpoint):
-    """The setpoint a regular output is turned on to."""
+class SwitchSetpoint(Setpoint):
+    """The setpoint a switch output is turned on to."""
 
 
-class RegularOutput(Output[RegularConfig, RegularSetpoint]):
+class SwitchOutput(Output[SwitchOutputConfig, SwitchSetpoint]):
     """An output that is either on or off, on a GPIO pin or driven by a device on the I2C bus."""
 
-    config_class = RegularConfig
-    setpoint_class = RegularSetpoint
+    config_class = SwitchOutputConfig
+    setpoint_class = SwitchSetpoint
 
     _switch: Switch
     """The switch of the output."""
 
-    def __init__(self, config: RegularConfig, gpio: GpioBackend, i2c: I2cBackend, logger: logging.Logger) -> None:
-        """Set up the output.
+    def __init__(self, config: SwitchOutputConfig, gpio: GpioBackend, i2c: I2cBackend, logger: logging.Logger) -> None:
+        """Create the output.
 
         Args:
-            config (RegularConfig): The configuration of the output.
+            config (SwitchOutputConfig): The configuration of the output.
             gpio (GpioBackend): The GPIO backend.
             i2c (I2cBackend): The I2C backend.
             logger (logging.Logger): The logger to write to.
@@ -49,8 +49,8 @@ class RegularOutput(Output[RegularConfig, RegularSetpoint]):
 
     @property
     @override
-    def gpio_pins(self) -> frozenset[int]:
-        return self._switch.gpio_pins
+    def claimed_pins(self) -> frozenset[int]:
+        return self._switch.claimed_pins
 
     @override
     def setup(self) -> None:
@@ -60,11 +60,11 @@ class RegularOutput(Output[RegularConfig, RegularSetpoint]):
     def _is_on(self) -> bool:
         return self._switch.is_on()
 
-    def turn_on(self, setpoint: RegularSetpoint) -> None:  # noqa: ARG002 - every output is turned on with a setpoint
+    def turn_on(self, setpoint: SwitchSetpoint) -> None:  # noqa: ARG002 - every output is turned on with a setpoint
         """Turn the output on.
 
         Args:
-            setpoint (RegularSetpoint): Nothing: the output is just on.
+            setpoint (SwitchSetpoint): Nothing: the output is just on.
 
         Raises:
             Exception: If the output switch can't be written.

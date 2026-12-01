@@ -27,14 +27,14 @@ RESPONSE_FAULTS = {
 class Max31855Config(SensorInputConfig):
     """The configuration of a MAX31855 sensor."""
 
-    type_help = N_(
+    help_text = N_(
         "The sensor connects to the SPI bus: SCLK to GPIO 11 (SCLK), MISO to GPIO 9 (MISO). SPI needs to be enabled: "
         "run <code>sudo raspi-config</code> and enable SPI in the interface options.",
     )
 
     temp_sensor_address: HexInt = config_field(
-        label=N_("Sensor Address (CE Select)"),
-        help_text=N_("CE select: CE0 on GPIO 8 or CE1 on GPIO 7."),
+        label=N_("Chip Select"),
+        help_text=N_("Chip select: CE0 on GPIO 8 or CE1 on GPIO 7."),
         choices=[LabeledValue(value="0", label="CE0"), LabeledValue(value="1", label="CE1")],
     )
     """The SPI chip select of the sensor, 0 for CE0 or 1 for CE1."""

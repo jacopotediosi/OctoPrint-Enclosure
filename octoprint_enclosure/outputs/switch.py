@@ -122,7 +122,7 @@ class Switch:
     _logger: logging.Logger
 
     def __init__(self, config: SwitchConfig, gpio: GpioBackend, i2c: I2cBackend, logger: logging.Logger) -> None:
-        """Set up the switch.
+        """Create the switch.
 
         Args:
             config (SwitchConfig): The configuration of the output with the switch.
@@ -137,7 +137,7 @@ class Switch:
         self._logger = logger
 
     @property
-    def gpio_pins(self) -> frozenset[int]:
+    def claimed_pins(self) -> frozenset[int]:
         """The GPIO pin of the switch, empty for a switch driven through I2C."""
         gpio_pin = self._config.gpio_pin
         if self._config.gpio_i2c_enabled or gpio_pin is None:

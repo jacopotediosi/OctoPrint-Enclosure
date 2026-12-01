@@ -22,7 +22,7 @@ class GpioInputTriggerConfig(BaseConfig):
 
     input: GpioInputId = config_field(
         label=N_("Input"),
-        help_text=N_("GPIO input that triggers the automation. Configured in the Inputs tab."),
+        help_text=N_("GPIO input to watch. Configured in the Inputs tab."),
     )
     """The id of the GPIO input."""
 
@@ -34,7 +34,7 @@ class GpioInputTriggerConfig(BaseConfig):
             "connects it to 3.3V, it is the opposite.",
         ),
     )
-    """The edge of the input that starts the automation."""
+    """The edge of the input that fires the trigger."""
 
 
 class GpioInputTrigger(Trigger[GpioInputTriggerConfig]):
@@ -43,7 +43,7 @@ class GpioInputTrigger(Trigger[GpioInputTriggerConfig]):
     config_class = GpioInputTriggerConfig
 
     @override
-    def matches(self, event: AutomationEvent) -> bool:
+    def fires_on(self, event: AutomationEvent) -> bool:
         return (
             isinstance(event, GpioEdgeEvent)
             and event.input_id == self.config.input

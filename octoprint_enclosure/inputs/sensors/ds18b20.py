@@ -18,7 +18,7 @@ DEVICES_DIR = Path("/sys/bus/w1/devices/")
 class Ds18b20Config(PinSensorConfig):
     """The configuration of a DS18B20 sensor."""
 
-    type_help = N_(
+    help_text = N_(
         '<span class="label label-important">Attention</span> This sensor needs 1-Wire enabled: run '
         "<code>sudo raspi-config</code>, enable 1-Wire in the interface options and reboot.",
     )

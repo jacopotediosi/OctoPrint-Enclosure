@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class AutomationEvent:
-    """Something that happened, that the automation triggers are asked about."""
+    """Something that happened, that an automation trigger may fire on."""
 
 
 @dataclass(frozen=True)

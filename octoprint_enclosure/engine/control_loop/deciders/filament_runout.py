@@ -6,11 +6,11 @@ from octoprint.events import Events
 from typing_extensions import override
 
 from octoprint_enclosure.actions import ActionError
-from octoprint_enclosure.automations import FilamentAutomation, GpioEdgeEvent, OctoprintEvent
+from octoprint_enclosure.automations import FilamentRunoutAutomation, GpioEdgeEvent, OctoprintEvent
 from octoprint_enclosure.inputs import GpioInputError
 from octoprint_enclosure.notifications import NotificationType
 
-from .base import Decision
+from .base import Decider
 
 if TYPE_CHECKING:
     import logging
@@ -24,10 +24,10 @@ if TYPE_CHECKING:
     from octoprint_enclosure.notifications import Notifications
 
 
-class FilamentSensorDecision(Decision):
-    """The decision regarding the filament sensors.
+class FilamentRunoutDecider(Decider):
+    """Takes the decisions regarding the filament runouts.
 
-    Each sensor runs an action when the filament ends during a print.
+    Each filament runout automation runs an action when its sensor detects the end of the filament during a print.
     """
 
     _gpio_inputs: GpioInputs
@@ -46,7 +46,7 @@ class FilamentSensorDecision(Decision):
         printer: PrinterInterface,
         logger: logging.Logger,
     ) -> None:
-        """Set up the decision regarding the filament sensors automations.
+        """Create the decider regarding the filament runout automations.
 
         Args:
             gpio_inputs (GpioInputs): The GPIO inputs.
@@ -71,8 +71,8 @@ class FilamentSensorDecision(Decision):
             automation.update_filament_presence(level)
 
     @override
-    def react(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
-        """React to an automation event, e.g. run the action of a filament sensor when the filament ends."""
+    def handle_automation_event(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
+        """Handle an automation event, e.g. run the action of a filament runout automation when the filament ends."""
         if isinstance(event, OctoprintEvent) and event.name in (Events.PRINT_STARTED, Events.PRINT_RESUMED):
             # Pause a print that starts or resumes with no filament
             for automation, level in self._read_levels():
@@ -80,12 +80,12 @@ class FilamentSensorDecision(Decision):
                 if automation.enabled and automation.is_filament_missing(level):
                     self._printer.pause_print()
                     self._logger.info(
-                        "Paused the print: filament sensor automation %s finds no filament",
+                        "Paused the print: filament runout automation %s finds no filament",
                         automation.config.index_id,
                     )
         elif isinstance(event, GpioEdgeEvent):
-            # Run the action of the filament sensors whose filament ended
-            for automation in self._automations.get_triggered(event, FilamentAutomation):
+            # Run the action of the filament runout automations whose filament ended
+            for automation in self._automations.get_triggered(event, FilamentRunoutAutomation):
                 try:
                     printing = bool(self._printer.is_printing() and not self._printer.is_paused())
                     if not automation.detect_filament_end(printing=printing):
@@ -109,13 +109,13 @@ class FilamentSensorDecision(Decision):
 
                     self._notifications.send(
                         NotificationType.FILAMENT_CHANGE,
-                        f"Filament change action caused by sensor: {input_label}",
+                        f"Filament runout detected by input: {input_label}",
                     )
                 except Exception:
                     self._logger.exception("Error handling filament detection of input %s", event.input_id)
 
-    def _read_levels(self) -> Iterator[tuple[FilamentAutomation, int]]:
-        for automation in self._automations.get_all(FilamentAutomation, include_disabled=True):
+    def _read_levels(self) -> Iterator[tuple[FilamentRunoutAutomation, int]]:
+        for automation in self._automations.get_all(FilamentRunoutAutomation):
             input_id = automation.trigger.config.input
 
             try:

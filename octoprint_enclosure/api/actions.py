@@ -10,7 +10,7 @@ from octoprint_enclosure.actions.registry import ACTIONS
 from octoprint_enclosure.permissions import PluginPermission
 
 from .base import BaseApi
-from .responses import ItemResponse, error_response, item_response, list_response
+from .responses import SettingsItemResponse, error_response, settings_item_response, settings_items_response
 from .routes import route
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class ActionResponse(ItemResponse):
+class ActionResponse(SettingsItemResponse):
     """An action, e.g. a G-code or shell script."""
 
     type: str = field(metadata={"enum": [action_type.value for action_type in ACTIONS]})
@@ -47,7 +47,7 @@ class ActionsApi(BaseApi):
     _actions: Actions
 
     def __init__(self, plugin_context: PluginContext) -> None:
-        """Set up the API.
+        """Create the API.
 
         Args:
             plugin_context (PluginContext): The plugin context.
@@ -59,37 +59,37 @@ class ActionsApi(BaseApi):
     @route("GET", "/actions", permission=PluginPermission.STATUS, responses={200: [ActionResponse]})
     def get_actions(self) -> Response:
         """List the actions, ordered by id."""
-        return list_response(ActionResponse.from_action(action) for action in self._actions.get_all(Action))
+        return settings_items_response(ActionResponse.from_action(action) for action in self._actions.get_all(Action))
 
     @route(
         "GET",
         "/actions/<int:action_id>",
         permission=PluginPermission.STATUS,
         responses={200: ActionResponse},
-        errors={404: "No action is set up with that id."},
+        errors={404: "No action has that id."},
     )
     def get_action(self, action_id: int) -> Response:
         """Get an action."""
         try:
             action = self._actions.get(action_id, Action)
         except ActionError:
-            return error_response(404, f"No action is set up with id {action_id}.")
+            return error_response(404, f"No action has id {action_id}.")
 
-        return item_response(ActionResponse.from_action(action))
+        return settings_item_response(ActionResponse.from_action(action))
 
     @route(
         "POST",
         "/actions/<int:action_id>/run",
         permission=PluginPermission.ACTIONS_RUN,
         responses={204: None},
-        errors={404: "No action is set up with that id."},
+        errors={404: "No action has that id."},
     )
     def run_action(self, action_id: int) -> Response:
         """Run an action."""
         try:
             action = self._actions.get(action_id, Action)
         except ActionError:
-            return error_response(404, f"No action is set up with id {action_id}.")
+            return error_response(404, f"No action has id {action_id}.")
 
         action.run()
         return make_response("", 204)

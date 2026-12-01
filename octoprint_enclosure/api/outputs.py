@@ -11,7 +11,7 @@ from octoprint_enclosure.outputs import (
     OutputError,
     OutputSetState,
     PwmOutput,
-    RegularOutput,
+    SwitchOutput,
     ThermostatOutput,
 )
 from octoprint_enclosure.outputs.registry import OUTPUTS
@@ -20,7 +20,7 @@ from octoprint_enclosure.utils import MeasurementType, Rgb, format_hex_color
 
 from .base import BaseApi
 from .bodies import UNSET, Body, Percent
-from .responses import ItemResponse, error_response, item_response, list_response
+from .responses import SettingsItemResponse, error_response, settings_item_response, settings_items_response
 from .routes import route
 
 if TYPE_CHECKING:
@@ -39,7 +39,7 @@ def _output_types(output_class: type[Output]) -> list[str]:
 
 
 @dataclass(frozen=True)
-class OutputResponse(ItemResponse):
+class OutputResponse(SettingsItemResponse):
     """An output, and its state."""
 
     on: bool | None
@@ -59,24 +59,24 @@ class OutputResponse(ItemResponse):
 
         """
         config = output.config
-        item = {"id": config.index_id, "type": config.output_type.value, "label": config.label}
+        settings_item_fields = {"id": config.index_id, "type": config.output_type.value, "label": config.label}
         on = output.is_on()
 
-        if isinstance(output, RegularOutput):
-            return RegularOutputResponse(**item, on=on)
+        if isinstance(output, SwitchOutput):
+            return SwitchOutputResponse(**settings_item_fields, on=on)
         if isinstance(output, PwmOutput):
-            return PwmOutputResponse(**item, on=on, duty_cycle=output.duty_cycle)
+            return PwmOutputResponse(**settings_item_fields, on=on, duty_cycle=output.duty_cycle)
         if isinstance(output, ColorOutput):
             color = Rgb(0, 0, 0) if output.color is None else output.color
-            return ColorOutputResponse(**item, on=on, color=format_hex_color(color))
+            return ColorOutputResponse(**settings_item_fields, on=on, color=format_hex_color(color))
         if isinstance(output, ThermostatOutput):
             measurement = output.config.temp_ctr_type.measurement_type.value
-            return ThermostatOutputResponse(**item, on=on, target=target, measurement=measurement)
+            return ThermostatOutputResponse(**settings_item_fields, on=on, target=target, measurement=measurement)
         assert_never(output)
 
     @classmethod
     def from_outputs(cls, outputs: Outputs, thermostats: Mapping[int, Thermostat]) -> list[OutputResponse]:
-        """Describe the outputs that are set up, reading their state.
+        """Describe the outputs, reading their state.
 
         Args:
             outputs (Outputs): The outputs.
@@ -95,10 +95,10 @@ class OutputResponse(ItemResponse):
 
 
 @dataclass(frozen=True)
-class RegularOutputResponse(OutputResponse):
+class SwitchOutputResponse(OutputResponse):
     """An output that is only on or off, like a relay."""
 
-    type: str = field(metadata={"enum": _output_types(RegularOutput)})
+    type: str = field(metadata={"enum": _output_types(SwitchOutput)})
 
 
 @dataclass(frozen=True)
@@ -171,7 +171,7 @@ class OutputsApi(BaseApi):
     _control_loop: ControlLoop
 
     def __init__(self, plugin_context: PluginContext) -> None:
-        """Set up the API.
+        """Create the API.
 
         Args:
             plugin_context (PluginContext): The plugin context.
@@ -183,23 +183,23 @@ class OutputsApi(BaseApi):
 
     @route("GET", "/outputs", permission=PluginPermission.STATUS, responses={200: [OutputResponse]})
     def get_outputs(self) -> Response:
-        """List the outputs that are set up, ordered by id, with their state."""
+        """List the outputs, ordered by id, with their state."""
         thermostats = self._control_loop.get_thermostats()
-        return list_response(OutputResponse.from_outputs(self._outputs, thermostats))
+        return settings_items_response(OutputResponse.from_outputs(self._outputs, thermostats))
 
     @route(
         "GET",
         "/outputs/<int:output_id>",
         permission=PluginPermission.STATUS,
         responses={200: OutputResponse},
-        errors={404: "No output is set up with that id."},
+        errors={404: "No output has that id."},
     )
     def get_output(self, output_id: int) -> Response:
         """Get an output, with its state."""
         try:
-            return item_response(self._get_output_response(self._outputs.get(output_id)))
+            return settings_item_response(self._get_output_response(self._outputs.get(output_id)))
         except OutputError:
-            return error_response(404, f"No output is set up with id {output_id}.")
+            return error_response(404, f"No output has id {output_id}.")
 
     @route(
         "PATCH",
@@ -208,7 +208,7 @@ class OutputsApi(BaseApi):
         body=OutputBody,
         responses={200: OutputResponse},
         errors={
-            404: "No output is set up with that id.",
+            404: "No output has that id.",
             422: "The body is not a JSON object, or its attributes are unknown, missing, not valid, or not valid for "
             "the type of the output.",
         },
@@ -226,7 +226,7 @@ class OutputsApi(BaseApi):
         try:
             output = self._outputs.get(output_id)
         except OutputError:
-            return error_response(404, f"No output is set up with id {output_id}.")
+            return error_response(404, f"No output has id {output_id}.")
 
         attribute = next(field.name for field in fields(body) if getattr(body, field.name) is not UNSET)
         value = getattr(body, attribute)
@@ -234,11 +234,11 @@ class OutputsApi(BaseApi):
         setpoint_fields = {field.name for field in fields(setpoint_class)}
 
         if (attribute == "on" and value is False) or (attribute in setpoint_fields and value is None):
-            state, setpoint = OutputSetState.OFF, None
+            set_state, setpoint = OutputSetState.OFF, None
         elif attribute == "on" and not setpoint_fields:
-            state, setpoint = OutputSetState.ON, setpoint_class()
+            set_state, setpoint = OutputSetState.ON, setpoint_class()
         elif attribute in setpoint_fields:
-            state, setpoint = OutputSetState.ON, setpoint_class(**{attribute: value})
+            set_state, setpoint = OutputSetState.ON, setpoint_class(**{attribute: value})
         else:
             problem = "can only be false" if attribute == "on" else "is not valid"
             output_type = output.config.output_type.value
@@ -247,9 +247,9 @@ class OutputsApi(BaseApi):
                 f"Invalid attributes: '{attribute}' {problem} for an output of type {output_type}.",
             )
 
-        self._control_loop.control_output(output_id, state, setpoint, origin="API", wait=True)
+        self._control_loop.control_output(output_id, set_state, setpoint, origin="API", wait=True)
 
-        return item_response(self._get_output_response(output))
+        return settings_item_response(self._get_output_response(output))
 
     def _get_output_response(self, output: AnyOutput) -> OutputResponse:
         thermostat = self._control_loop.get_thermostats().get(output.config.index_id)

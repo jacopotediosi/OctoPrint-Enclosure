@@ -13,7 +13,7 @@
 }
 
 
-#enclosure-table th.temperature_sensor {
+#enclosure-table th.sensor {
     width: 15%;
     text-align: left;
     overflow: hidden;
@@ -35,8 +35,8 @@
     width: 15%;
 }
 
-#enclosure-table th.temperature_target,
-#enclosure-table td.temperature_target {
+#enclosure-table th.thermostat-target,
+#enclosure-table td.thermostat-target {
     width: 35%;
     overflow: visible;
 }
@@ -55,7 +55,7 @@
 
 /* Settings */
 
-.enclosure-item {
+.enclosure-settings-item {
     margin-bottom: 10px;
     background-color: rgba(0, 0, 0, 0.02);
 }
@@ -64,22 +64,22 @@
     border-color: #b94a48;
 }
 
-.enclosure-item > .accordion-heading > .accordion-toggle:focus:not(:focus-visible) {
+.enclosure-settings-item > .accordion-heading > .accordion-toggle:focus:not(:focus-visible) {
     outline: 0;
 }
 
-.enclosure-item > .accordion-heading > .accordion-toggle {
+.enclosure-settings-item > .accordion-heading > .accordion-toggle {
     display: flex;
     align-items: center;
     color: inherit;
     text-decoration: none;
 }
 
-.enclosure-item > .accordion-heading > .accordion-toggle > .badge {
+.enclosure-settings-item > .accordion-heading > .accordion-toggle > .badge {
     margin: 0 10px 0 4px;
 }
 
-.enclosure-item-label {
+.enclosure-settings-item-label {
     flex: 1;
     min-width: 4em;
     overflow: hidden;
@@ -87,18 +87,18 @@
     white-space: nowrap;
 }
 
-.enclosure-item-summary {
+.enclosure-settings-item-summary {
     font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.enclosure-item-summary-part {
+.enclosure-settings-item-summary-part {
     margin-left: 10px;
 }
 
-.enclosure-item > .accordion-heading > .accordion-toggle > .label {
+.enclosure-settings-item > .accordion-heading > .accordion-toggle > .label {
     min-width: 6em;
     margin-left: 10px;
     text-align: center;
@@ -151,12 +151,12 @@
     width: 100%;
 }
 
-.enclosure-item-actions {
+.enclosure-settings-item-buttons {
     display: flex;
     align-items: center;
 }
 
-.enclosure-item-remove {
+.enclosure-settings-item-remove {
     margin-left: auto;
 }
 

@@ -23,12 +23,12 @@ _SensorT = TypeVar("_SensorT", bound=Sensor)
 
 
 class _InvalidSensor(Sensor[SensorInputConfig]):
-    """A sensor that can't be set up."""
+    """An invalid sensor."""
 
     config_class = SensorInputConfig
 
     reason: str
-    """Why the sensor can't be set up."""
+    """Why the sensor is invalid."""
 
     def __init__(self, reason: str, config: SensorInputConfig, gpio: GpioBackend, logger: logging.Logger) -> None:
         super().__init__(config, gpio, logger)
@@ -40,13 +40,13 @@ class _InvalidSensor(Sensor[SensorInputConfig]):
 
 
 class Sensors:
-    """The temperature sensors of the inputs."""
+    """The sensors of the inputs."""
 
     config_class = SensorInputConfig
-    """The dataclass of the configuration shared by all the inputs with a temperature sensor."""
+    """The dataclass of the configuration shared by all the sensor inputs."""
 
-    config_type_classes = SENSORS
-    """The class implementing each type that the type field of the configuration chooses among."""
+    variant_classes = SENSORS
+    """The class implementing each type of sensor."""
 
     _gpio: GpioBackend
     """The GPIO backend."""
@@ -63,7 +63,7 @@ class Sensors:
     """Held by every access to the sensors."""
 
     def __init__(self, gpio: GpioBackend, logger: logging.Logger, *, dummy: bool) -> None:
-        """Set up the sensors of the inputs, with none until some settings are loaded.
+        """Create the sensors of the inputs, with none until some settings are loaded.
 
         Args:
             gpio (GpioBackend): The GPIO backend, with the API of RPi.GPIO.
@@ -89,13 +89,13 @@ class Sensors:
         sensors: dict[int, Sensor] = {}
 
         for input_settings in inputs_settings:
-            if input_settings.get("input_type") != InputType.TEMPERATURE_SENSOR.value:
+            if input_settings.get("input_type") != InputType.SENSOR.value:
                 continue
 
             try:
                 input_config = SensorInputConfig.from_settings(input_settings)
             except ValueError as error:
-                self._logger.warning("Invalid settings for an input with a temperature sensor: %s", error)
+                self._logger.warning("Invalid settings for a sensor input: %s", error)
                 continue
 
             sensor_class = DummySensor if self._dummy else SENSORS[input_config.temp_sensor_type]
@@ -105,7 +105,7 @@ class Sensors:
             self._sensors = sensors
 
     def get_all(self) -> list[Sensor]:
-        """Get the sensors of the inputs that are set up.
+        """Get the valid sensors of the inputs.
 
         Returns:
             list[Sensor]: The sensors.
@@ -125,7 +125,7 @@ class Sensors:
             return set(self._sensors)
 
     def get(self, index_id: int) -> Sensor:
-        """Get the sensor of an input that is set up.
+        """Get the valid sensor of an input.
 
         Args:
             index_id (int): The id of the input.
@@ -134,7 +134,7 @@ class Sensors:
             Sensor: The sensor of the input.
 
         Raises:
-            SensorInputError: If no sensor input is set up with that id.
+            SensorInputError: If no sensor input has that id, or it is invalid.
 
         """
         with self._lock:
@@ -145,11 +145,11 @@ class Sensors:
         if sensor is not None:
             return sensor
 
-        msg = "The sensor input is not set up"
+        msg = "No sensor input has that id"
         raise SensorInputError(msg)
 
     def get_dummy(self, index_id: int) -> DummySensor:
-        """Get the dummy sensor of an input that is set up.
+        """Get the valid dummy sensor of an input.
 
         Args:
             index_id (int): The id of the input.
@@ -158,7 +158,7 @@ class Sensors:
             DummySensor: The dummy sensor of the input.
 
         Raises:
-            SensorInputError: If no sensor input with a dummy sensor is set up with that id.
+            SensorInputError: If no sensor input has that id, or it is invalid, or it has no dummy sensor.
 
         """
         sensor = self.get(index_id)
@@ -178,11 +178,11 @@ class Sensors:
             Sensor: A new sensor, apart from the loaded ones: call its setup() before reading it.
 
         Raises:
-            ValueError: If the input has no temperature sensor, or its settings are not valid.
+            ValueError: If the input is not a sensor input, or its settings are not valid.
 
         """
-        if input_settings.get("input_type") != InputType.TEMPERATURE_SENSOR.value:
-            msg = "the input has no temperature sensor"
+        if input_settings.get("input_type") != InputType.SENSOR.value:
+            msg = "the input is not a sensor input"
             raise ValueError(msg)
 
         input_config = SensorInputConfig.from_settings(input_settings)
@@ -198,9 +198,9 @@ class Sensors:
             except Exception:
                 self._logger.exception("Error setting up the pins of sensor %s", sensor.config.index_id)
 
-    def clear(self) -> None:
+    def release_pins(self) -> None:
         """Release the pins of the sensors."""
-        for pin in dict.fromkeys(pin for sensor in self.get_all() for pin in sensor.gpio_pins):
+        for pin in dict.fromkeys(pin for sensor in self.get_all() for pin in sensor.claimed_pins):
             try:
                 self._gpio.cleanup(pin)
             except Exception:

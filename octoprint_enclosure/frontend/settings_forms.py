@@ -51,19 +51,20 @@ class SettingsForms:
     """The forms of the settings page, described from the configuration classes of the plugin."""
 
     forms: dict[str, list[dict[str, Any]]]
-    """The form of an item of each list of the settings, by the name of the list.
+    """The form of a settings item of each list of the settings, by the name of the list.
 
     A form is the list of its fields, in the order they are shown. Each field is a dictionary that describes
     the field. Its "path" names it among all the forms, e.g.
     "automations.automation_type=rule.reactions[].reaction_type=output_control.controlled_io" for the output of an
     output control reaction of an automation rule. Two kinds of field hold other forms, under one more key:
 
-    - "variants", for a field that chooses other fields: for each of its choices, the form with the fields shown
-      after it.
-    - "list_item_form", for a field that is a list of items, which can be added and removed: the form of an item.
+    - "variants", for a field that chooses among variants: for each variant, the form with the fields shown after
+      it.
+    - "nested_item_form", for a field that is a list of nested items, which can be added and removed: the form of
+      a nested item.
 
     Examples:
-        A form with a plain field, a field with two choices and a list of items::
+        A form with a plain field, a field with two variants and a list of nested items::
 
             [
                 {"name": "label", ...},
@@ -75,7 +76,7 @@ class SettingsForms:
                         {"value": "square", ..., "form": [{"name": "side", ...}]},
                     ],
                 },
-                {"name": "notes", ..., "list_item_form": [{"name": "text", ...}]},
+                {"name": "notes", ..., "nested_item_form": [{"name": "text", ...}]},
             ]
     """
 
@@ -83,7 +84,7 @@ class SettingsForms:
     """The method that gives the data a widget needs to be drawn, by the name of the widget."""
 
     def __init__(self) -> None:
-        """Set up the settings forms.
+        """Create the settings forms.
 
         Raises:
             TypeError: If a widget that this class gives data for is not a widget of the settings.
@@ -114,7 +115,7 @@ class SettingsForms:
     def _describe_form(
         self,
         config_class: type[BaseConfig],
-        type_classes: Mapping[Any, Any],
+        variant_classes: Mapping[Any, Any],
         path: str,
     ) -> list[dict[str, Any]]:
         descriptions: list[dict[str, Any]] = []
@@ -131,18 +132,18 @@ class SettingsForms:
             field_path = f"{path}.{description['name']}"
             descriptions.append({**description, **widget_data, "empty": empty, "path": field_path})
 
-        if type_classes:
+        if variant_classes:
             names = [description["name"] for description in descriptions]
             variants = []
-            for type_member, type_class in type_classes.items():
-                variant_path = f"{path}.{config_class.type_field_name}={type_member.value}"
+            for variant_member, variant_class in variant_classes.items():
+                variant_path = f"{path}.{config_class.variant_field_name}={variant_member.value}"
                 form = self._describe_form(
-                    type_class.config_class,
-                    getattr(type_class, "config_type_classes", {}),
+                    variant_class.config_class,
+                    getattr(variant_class, "variant_classes", {}),
                     variant_path,
                 )
 
-                for nested_item_list in getattr(type_class, "nested_item_lists", ()):
+                for nested_item_list in getattr(variant_class, "nested_item_lists", ()):
                     list_path = f"{variant_path}.{nested_item_list.settings_key}"
                     form.append(
                         {
@@ -151,9 +152,9 @@ class SettingsForms:
                             "default": None,
                             "empty": [],
                             "path": list_path,
-                            "list_item_form": self._describe_form(
+                            "nested_item_form": self._describe_form(
                                 nested_item_list.shared_item_config_class,
-                                nested_item_list.item_type_classes,
+                                nested_item_list.variant_classes,
                                 f"{list_path}[]",
                             ),
                         },
@@ -161,14 +162,14 @@ class SettingsForms:
 
                 variants.append(
                     {
-                        "value": type_member.value,
-                        "label": type_member.label,
-                        "help_text": type_class.config_class.type_help,
+                        "value": variant_member.value,
+                        "label": variant_member.label,
+                        "help_text": variant_class.config_class.help_text,
                         "form": [field for field in form if field["name"] not in names],
                     },
                 )
 
-            descriptions[names.index(config_class.type_field_name)]["variants"] = variants
+            descriptions[names.index(config_class.variant_field_name)]["variants"] = variants
 
         return descriptions
 

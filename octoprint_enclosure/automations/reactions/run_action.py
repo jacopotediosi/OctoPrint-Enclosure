@@ -14,7 +14,7 @@ class RunActionConfig(ReactionConfig):
 
     action: ActionId = config_field(
         label=N_("Action"),
-        help_text=N_("Action to run when the event happens. Configured in the Actions tab."),
+        help_text=N_("Action to run when the trigger fires. Configured in the Actions tab."),
     )
     """The id of the action."""
 

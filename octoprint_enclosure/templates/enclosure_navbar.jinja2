@@ -1,5 +1,5 @@
 <a href="#"
-   title="{{ _('Raspberry Pi Outputs') }}"
+   title="{{ _('Enclosure Outputs') }}"
    class="dropdown-toggle"
    data-toggle="dropdown"
    data-bind="visible: $root.navbarItems().length > 0 && $root.hasStatusPermission()">
@@ -19,7 +19,7 @@
         <a href="#"
            data-bind="click: $root.canSendGcode() ? $root.runAction : function () {}">
             <span data-bind="text: label"></span>
-            <span class="badge" data-bind="css: {'badge-info': $root.canSendGcode()}">gcode</span>
+            <span class="badge" data-bind="css: {'badge-info': $root.canSendGcode()}">{{ _("G-code") }}</span>
         </a>
     </li>
     <li data-bind="if: $root.navbarItemType($data) == 'shell_output', css: {disabled: !$root.hasActionsRunPermission()}">

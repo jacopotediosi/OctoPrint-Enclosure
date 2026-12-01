@@ -5,19 +5,19 @@ from typing import TYPE_CHECKING
 from octoprint_enclosure.utils import check_all_members_mapped
 
 from .base import AutomationType
-from .filament import FilamentAutomation
+from .filament_runout import FilamentRunoutAutomation
+from .on_off_cycle import OnOffCycleAutomation
 from .pwm_temperature_linked import PwmTemperatureLinkedAutomation
 from .rule import RuleAutomation
-from .toggle_timer import ToggleTimerAutomation
 
 if TYPE_CHECKING:
     from .base import Automation
 
 AUTOMATIONS: dict[AutomationType, type[Automation]] = {
     AutomationType.RULE: RuleAutomation,
-    AutomationType.FILAMENT: FilamentAutomation,
+    AutomationType.FILAMENT_RUNOUT: FilamentRunoutAutomation,
     AutomationType.PWM_TEMPERATURE_LINKED: PwmTemperatureLinkedAutomation,
-    AutomationType.TOGGLE_TIMER: ToggleTimerAutomation,
+    AutomationType.ON_OFF_CYCLE: OnOffCycleAutomation,
 }
 """The class implementing each type of automation."""
 

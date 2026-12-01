@@ -17,12 +17,12 @@ from .base import Reading, Sensor, SensorError, SensorInputConfig
 class RawI2cConfig(SensorInputConfig):
     """The configuration of a device sending its readings over I2C as raw floats."""
 
-    type_help = N_(
+    help_text = N_(
         '<span class="label label-important">Attention</span> I2C needs to be enabled: run '
         "<code>sudo raspi-config</code> and enable I2C in the interface options. When the register is read, the device "
         "must return two 4-byte little-endian floats: the temperature in °C then the humidity in %% for Raw I2C "
-        "Temperature, the humidity then the temperature for Raw I2C Humidity. The second float can be "
-        "<code>NaN</code>.",
+        "(temperature first), or the humidity then the temperature for Raw I2C (humidity first). The second float can "
+        "be <code>NaN</code>.",
     )
 
     temp_i2c_bus: int = config_field(

@@ -42,7 +42,7 @@ class ThermostatConfig(SwitchConfig):
     """The type of the device that the output switch turns on and off."""
 
     linked_temp_sensor: SensorInputId = config_field(
-        label=N_("Temperature Sensor"),
+        label=N_("Sensor"),
         help_text=N_("Sensor the thermostat reads. Configured in the Inputs tab."),
         widget="thermostat_sensor",
     )
@@ -50,7 +50,7 @@ class ThermostatConfig(SwitchConfig):
 
     temp_ctr_deadband: Optional[float] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and float | None fails on Python < 3.10
         default=2,
-        label=N_("Value Deadband"),
+        label=N_("Deadband"),
         help_text=N_("Allowable drift of the thermostat below its target. Set it to zero to disable."),
         min_value=0,
         visible_if={"temp_ctr_type": ["heater", "cooler"]},
@@ -97,7 +97,7 @@ class ThermostatOutput(Output[ThermostatConfig, ThermostatSetpoint]):
         i2c: I2cBackend,
         logger: logging.Logger,
     ) -> None:
-        """Set up the output.
+        """Create the output.
 
         Args:
             config (ThermostatConfig): The configuration of the output.
@@ -111,8 +111,8 @@ class ThermostatOutput(Output[ThermostatConfig, ThermostatSetpoint]):
 
     @property
     @override
-    def gpio_pins(self) -> frozenset[int]:
-        return self.switch.gpio_pins
+    def claimed_pins(self) -> frozenset[int]:
+        return self.switch.claimed_pins
 
     @override
     def setup(self) -> None:
@@ -177,7 +177,7 @@ class Thermostat:
     """Whether the device had to be on at the last decision."""
 
     def __init__(self, config: ThermostatConfig) -> None:
-        """Set up the thermostat, with no target.
+        """Create the thermostat, with no target.
 
         Args:
             config (ThermostatConfig): The configuration of the thermostat.

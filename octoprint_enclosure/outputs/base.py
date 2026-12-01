@@ -80,7 +80,7 @@ class Output(ABC, Generic[_ConfigT, _SetpointT]):
     """Held by every access to whether the state of the output couldn't be read the last time."""
 
     def __init__(self, config: _ConfigT, gpio: GpioBackend, i2c: I2cBackend, logger: logging.Logger) -> None:
-        """Set up the output.
+        """Create the output.
 
         Args:
             config (_ConfigT): The configuration of the output.
@@ -97,8 +97,8 @@ class Output(ABC, Generic[_ConfigT, _SetpointT]):
         self._unreadable_lock = threading.Lock()
 
     @property
-    def gpio_pins(self) -> frozenset[int]:
-        """The GPIO pins the output drives, empty for an output that drives none."""
+    def claimed_pins(self) -> frozenset[int]:
+        """The GPIO pins the output sets up and releases, empty for an output that claims none."""
         return frozenset()
 
     def setup(self) -> None:
@@ -124,7 +124,7 @@ class Output(ABC, Generic[_ConfigT, _SetpointT]):
             bool | None: Whether the output is on, or None if its state can't be read.
 
         Raises:
-            OutputError: If the output is not set up.
+            OutputError: If the output is invalid.
 
         """
         # Read the output
@@ -166,6 +166,7 @@ class Output(ABC, Generic[_ConfigT, _SetpointT]):
         """Turn the output off.
 
         Raises:
+            OutputError: If the output is invalid.
             Exception: If the output can't be written.
 
         """

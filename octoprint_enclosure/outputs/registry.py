@@ -11,15 +11,15 @@ from .ledstrip import LedstripOutput
 from .neopixel_direct import NeopixelDirectOutput
 from .neopixel_indirect import NeopixelIndirectOutput
 from .pwm import PwmOutput
-from .regular import RegularOutput
 from .setpoint import OutputSetpointConfig
+from .switch_output import SwitchOutput
 from .thermostat import ThermostatOutput
 
-AnyOutput = Union[RegularOutput, PwmOutput, ColorOutput, ThermostatOutput]
+AnyOutput = Union[SwitchOutput, PwmOutput, ColorOutput, ThermostatOutput]
 """Any output kind."""
 
 OUTPUTS: dict[OutputType, type[AnyOutput]] = {
-    OutputType.REGULAR: RegularOutput,
+    OutputType.SWITCH: SwitchOutput,
     OutputType.PWM: PwmOutput,
     OutputType.NEOPIXEL_INDIRECT: NeopixelIndirectOutput,
     OutputType.NEOPIXEL_DIRECT: NeopixelDirectOutput,

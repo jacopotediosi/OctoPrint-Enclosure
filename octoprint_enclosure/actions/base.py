@@ -22,7 +22,7 @@ class ActionError(Exception):
 class ActionType(LabeledEnum):
     """The type of an action."""
 
-    GCODE = LabeledValue(value="gcode_output", label=N_("Gcode"))
+    GCODE = LabeledValue(value="gcode_output", label=N_("G-code"))
     SHELL = LabeledValue(value="shell_output", label=N_("Shell Script"))
     PRINTER = LabeledValue(value="printer", label=N_("Printer"))
 
@@ -31,7 +31,7 @@ class ActionType(LabeledEnum):
 class ActionConfig(BaseConfig):
     """The configuration shared by all the actions."""
 
-    type_field_name = "action_type"
+    variant_field_name = "action_type"
 
     index_id: int = config_field(label=N_("Id"), widget="id")
     """The id of the action."""
@@ -76,7 +76,7 @@ class Action(ABC, Generic[_ConfigT]):
         frontend: Frontend,
         logger: logging.Logger,
     ) -> None:
-        """Set up the action.
+        """Create the action.
 
         Args:
             config (_ConfigT): The configuration of the action.

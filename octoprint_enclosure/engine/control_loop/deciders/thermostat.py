@@ -10,7 +10,7 @@ from octoprint_enclosure.automations import OctoprintEvent, ReadingEvent
 from octoprint_enclosure.outputs import ThermostatStatus
 from octoprint_enclosure.utils import MeasurementType
 
-from .base import Decision
+from .base import Decider
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -23,8 +23,8 @@ if TYPE_CHECKING:
     from octoprint_enclosure.inputs import Reading, SensorPoller
 
 
-class ThermostatDecision(Decision):
-    """The decision regarding the thermostats.
+class ThermostatDecider(Decider):
+    """Takes the decisions regarding the thermostats.
 
     Each thermostat decides, from the readings of its sensor, whether its device has to be on. A print paused by
     ENC W1 waits here until the thermostats it asked for reach their target.
@@ -47,10 +47,10 @@ class ThermostatDecision(Decision):
         thermostats: Thermostats,
         logger: logging.Logger,
     ) -> None:
-        """Set up the decision regarding the thermostats.
+        """Create the decider regarding the thermostats.
 
         Args:
-            sensor_poller (SensorPoller): The poller of the temperature sensors.
+            sensor_poller (SensorPoller): The poller of the sensors.
             output_executor (OutputExecutor): The executor of the commands to the outputs.
             printer (PrinterInterface): The OctoPrint printer interface.
             thermostats (Thermostats): The thermostats.
@@ -111,8 +111,8 @@ class ThermostatDecision(Decision):
         self._regulate(readings, None)
 
     @override
-    def react(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
-        """React to an automation event, e.g. decide the thermostats linked to a sensor that has a new reading."""
+    def handle_automation_event(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
+        """Handle an automation event, e.g. decide the thermostats linked to a sensor that has a new reading."""
         if isinstance(event, ReadingEvent):
             self._regulate({event.index_id: event.reading}, event.index_id)
         elif isinstance(event, OctoprintEvent):

@@ -12,7 +12,7 @@ from octoprint_enclosure.permissions import PluginPermission
 
 from .base import BaseApi
 from .bodies import Body
-from .responses import ItemResponse, error_response, item_response, list_response
+from .responses import SettingsItemResponse, error_response, settings_item_response, settings_items_response
 from .routes import route
 
 if TYPE_CHECKING:
@@ -29,16 +29,16 @@ if TYPE_CHECKING:
 _SENSOR_INPUT_COMMON_SETTINGS_EXAMPLE = {
     "index_id": 1,
     "label": "Enclosure",
-    "input_type": InputType.TEMPERATURE_SENSOR.value,
+    "input_type": InputType.SENSOR.value,
     "temp_sensor_navbar": True,
     "show_graph_temp": False,
     "show_graph_humidity": False,
 }
-"""The settings that every input with a temperature sensor has, for the examples of the OpenAPI documentation."""
+"""The settings that every sensor input has, for the examples of the OpenAPI documentation."""
 
 
 @dataclass(frozen=True)
-class InputResponse(ItemResponse):
+class InputResponse(SettingsItemResponse):
     """An input, and its state."""
 
     @classmethod
@@ -51,7 +51,7 @@ class InputResponse(ItemResponse):
         """Describe every input, reading the pins of the GPIO inputs.
 
         Args:
-            sensors (Sensors): The temperature sensors.
+            sensors (Sensors): The sensors.
             gpio_inputs (GpioInputs): The GPIO inputs.
             readings (Mapping[int, Reading]): The last reading of each sensor, by the id of its input.
 
@@ -69,9 +69,9 @@ class InputResponse(ItemResponse):
 
 @dataclass(frozen=True)
 class SensorInputResponse(InputResponse):
-    """An input with a temperature sensor, and its last reading."""
+    """An input with an environmental sensor, and its last reading."""
 
-    type: str = field(metadata={"enum": [InputType.TEMPERATURE_SENSOR.value]})
+    type: str = field(metadata={"enum": [InputType.SENSOR.value]})
 
     temperature: float | None = field(metadata={"examples": [21.5]})
     """The temperature in Celsius, or null if the sensor has none."""
@@ -84,7 +84,7 @@ class SensorInputResponse(InputResponse):
 
     @classmethod
     def from_sensor(cls, sensor: Sensor, reading: Reading) -> SensorInputResponse:
-        """Describe an input with a temperature sensor.
+        """Describe a sensor input.
 
         Args:
             sensor (Sensor): The sensor of the input.
@@ -101,7 +101,7 @@ class SensorInputResponse(InputResponse):
             label=config.label,
             temperature=reading.temperature,
             humidity=reading.humidity,
-            air_quality=reading.airquality,
+            air_quality=reading.air_quality,
         )
 
 
@@ -174,7 +174,7 @@ class SensorTestBody(Body):
             "properties": {
                 "index_id": {"type": "integer"},
                 "label": {"type": "string"},
-                "input_type": {"const": InputType.TEMPERATURE_SENSOR.value},
+                "input_type": {"const": InputType.SENSOR.value},
                 "temp_sensor_type": {"enum": [sensor_type.value for sensor_type in SensorType]},
                 "temp_sensor_navbar": {"type": "boolean"},
                 "show_graph_temp": {"type": "boolean"},
@@ -191,7 +191,7 @@ class SensorTestBody(Body):
             ],
         },
     )
-    """The settings of the input to test the sensor with: an item of `plugins.enclosure.rpi_inputs` in
+    """The settings of the input to test the sensor with: a settings item of `plugins.enclosure.rpi_inputs` in
     the OctoPrint settings (`GET /api/settings`). The other fields depend on `temp_sensor_type`."""
 
 
@@ -240,7 +240,7 @@ class SensorTestOutcomeResponse:
             test_id=test_id,
             temperature=reading.temperature,
             humidity=reading.humidity,
-            air_quality=reading.airquality,
+            air_quality=reading.air_quality,
             error=error,
         )
 
@@ -254,7 +254,7 @@ class InputsApi(BaseApi):
     _sensor_tester: SensorTester
 
     def __init__(self, plugin_context: PluginContext) -> None:
-        """Set up the API.
+        """Create the API.
 
         Args:
             plugin_context (PluginContext): The plugin context.
@@ -270,14 +270,14 @@ class InputsApi(BaseApi):
     def get_inputs(self) -> Response:
         """List the inputs, ordered by id, with their state."""
         readings = self._sensor_poller.get_readings()
-        return list_response(InputResponse.from_inputs(self._sensors, self._gpio_inputs, readings))
+        return settings_items_response(InputResponse.from_inputs(self._sensors, self._gpio_inputs, readings))
 
     @route(
         "GET",
         "/inputs/<int:input_id>",
         permission=PluginPermission.STATUS,
         responses={200: InputResponse},
-        errors={404: "No input is set up with that id."},
+        errors={404: "No input has that id."},
     )
     def get_input(self, input_id: int) -> Response:
         """Get an input, with its state."""
@@ -287,14 +287,14 @@ class InputsApi(BaseApi):
             pass
         else:
             reading = self._sensor_poller.get_readings().get(input_id, Reading())
-            return item_response(SensorInputResponse.from_sensor(sensor, reading))
+            return settings_item_response(SensorInputResponse.from_sensor(sensor, reading))
 
         try:
             gpio_input = self._gpio_inputs.get(input_id)
         except GpioInputError:
-            return error_response(404, f"No input is set up with id {input_id}.")
+            return error_response(404, f"No input has id {input_id}.")
 
-        return item_response(GpioInputResponse.from_gpio_input(gpio_input))
+        return settings_item_response(GpioInputResponse.from_gpio_input(gpio_input))
 
     @route(
         "POST",
@@ -305,7 +305,7 @@ class InputsApi(BaseApi):
         errors={
             409: "A sensor test is already running, or the sensor uses a GPIO pin of another input or of an output.",
             422: "The body is not a JSON object, or its attributes are unknown, missing or not valid, or the settings "
-            "are not valid for an input with a temperature sensor.",
+            "are not valid for a sensor input.",
         },
     )
     def test_sensor(self, body: SensorTestBody) -> Response:

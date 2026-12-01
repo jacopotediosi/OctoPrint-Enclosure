@@ -11,8 +11,8 @@ from octoprint_enclosure.outputs import (
     OutputSetState,
     PwmOutput,
     PwmSetpoint,
-    RegularOutput,
-    RegularSetpoint,
+    SwitchOutput,
+    SwitchSetpoint,
     ThermostatOutput,
     ThermostatSetpoint,
 )
@@ -39,7 +39,7 @@ class EncHandler:
     _logger: logging.Logger
 
     def __init__(self, plugin_context: PluginContext) -> None:
-        """Set up the handler.
+        """Create the handler.
 
         Args:
             plugin_context (PluginContext): The plugin context.
@@ -51,22 +51,22 @@ class EncHandler:
         self._control_loop = plugin_context.control_loop
         self._logger = plugin_context.logger.getChild("EncHandler")
 
-    def handle(self, cmd: str) -> None:
+    def handle(self, gcode_line: str) -> None:
         """Run a G-code line, if it is an ENC command.
 
         Args:
-            cmd (str): The G-code line.
+            gcode_line (str): The G-code line.
 
         """
-        if not cmd.strip().startswith("ENC"):
+        if not gcode_line.strip().startswith("ENC"):
             return
 
         if not self._settings.gcode_control:
-            self._logger.warning("Can't run ENC command %s: ENC commands are not enabled", cmd)
+            self._logger.warning("Can't run ENC command %s: ENC commands are not enabled", gcode_line)
             return
 
-        self._logger.info("Received ENC command: %s", cmd)
-        params = parse_gcode_params(cmd)
+        self._logger.info("Received ENC command: %s", gcode_line)
+        params = parse_gcode_params(gcode_line)
 
         pause_print_until_target = False
 
@@ -75,43 +75,43 @@ class EncHandler:
             output = self._outputs.get(index_id)
 
             # Read the parameters of the type of the output
-            if isinstance(output, RegularOutput):
+            if isinstance(output, SwitchOutput):
                 value = int(params["S"])
                 if value not in (0, 1):
-                    self._logger.warning("Can't run ENC command %s: S must be 0 or 1, not %s", cmd, value)
+                    self._logger.warning("Can't run ENC command %s: S must be 0 or 1, not %s", gcode_line, value)
                     return
                 on = value == 1
-                state, setpoint = (OutputSetState.ON, RegularSetpoint()) if on else (OutputSetState.OFF, None)
+                set_state, setpoint = (OutputSetState.ON, SwitchSetpoint()) if on else (OutputSetState.OFF, None)
                 value_text = "on" if on else "off"
             elif isinstance(output, PwmOutput):
                 duty_cycle = int(params["S"])
-                state, setpoint, value_text = OutputSetState.ON, PwmSetpoint(duty_cycle), f"{duty_cycle}%"
+                set_state, setpoint, value_text = OutputSetState.ON, PwmSetpoint(duty_cycle), f"{duty_cycle}%"
             elif isinstance(output, ColorOutput):
                 color = Rgb(*(int(params[letter]) for letter in "RGB"))
-                state, setpoint, value_text = OutputSetState.ON, ColorSetpoint(color), format_hex_color(color)
+                set_state, setpoint, value_text = OutputSetState.ON, ColorSetpoint(color), format_hex_color(color)
             elif isinstance(output, ThermostatOutput):
                 value = parse_float(params["S"])
 
                 wait = int(params.get("W", "0"))
                 if wait not in (0, 1):
-                    self._logger.warning("Can't run ENC command %s: W must be 0 or 1, not %s", cmd, wait)
+                    self._logger.warning("Can't run ENC command %s: W must be 0 or 1, not %s", gcode_line, wait)
                     return
                 pause_print_until_target = wait == 1
 
                 # S0 turns the thermostat off, in every unit
                 if value == 0:
-                    state, setpoint, value_text = OutputSetState.OFF, None, "off"
+                    set_state, setpoint, value_text = OutputSetState.OFF, None, "off"
                 else:
                     temperature_unit = self._settings.temperature_unit
                     if output.config.temp_ctr_type.measurement_type is MeasurementType.TEMPERATURE:
                         target, symbol = temperature_unit.to_celsius(value), temperature_unit.symbol
                     else:
                         target, symbol = value, "%"
-                    state, setpoint, value_text = OutputSetState.ON, ThermostatSetpoint(target), f"{value}{symbol}"
+                    set_state, setpoint, value_text = OutputSetState.ON, ThermostatSetpoint(target), f"{value}{symbol}"
             else:
                 assert_never(output)
         except (OutputError, ValueError) as error:
-            self._logger.warning("Can't run ENC command %s: %s", cmd, error)
+            self._logger.warning("Can't run ENC command %s: %s", gcode_line, error)
             return
 
         # Pause the print if needed
@@ -123,7 +123,7 @@ class EncHandler:
         # Control the output
         self._control_loop.control_output(
             index_id,
-            state,
+            set_state,
             setpoint,
             origin="ENC",
             resume_print_at_target=print_must_be_paused,

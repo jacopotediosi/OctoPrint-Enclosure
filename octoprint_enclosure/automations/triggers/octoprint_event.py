@@ -21,10 +21,10 @@ class OctoprintEventTriggerConfig(BaseConfig):
 
     octoprint_events: FrozenSet[str] = config_field(  # noqa: UP006 - BaseConfig.from_settings evaluates, and frozenset[str] fails on Python < 3.9
         label=N_("Events"),
-        help_text=N_("OctoPrint events that run the automation."),
+        help_text=N_("OctoPrint events that fire the trigger."),
         widget="octoprint_events",
     )
-    """The names of the OctoPrint events that start the automation."""
+    """The names of the OctoPrint events that fire the trigger."""
 
 
 class OctoprintEventTrigger(Trigger[OctoprintEventTriggerConfig]):
@@ -33,5 +33,5 @@ class OctoprintEventTrigger(Trigger[OctoprintEventTriggerConfig]):
     config_class = OctoprintEventTriggerConfig
 
     @override
-    def matches(self, event: AutomationEvent) -> bool:
+    def fires_on(self, event: AutomationEvent) -> bool:
         return isinstance(event, OctoprintEvent) and event.name in self.config.octoprint_events

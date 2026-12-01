@@ -44,11 +44,11 @@ class SensorTester:
         gpio: GpioBackend,
         logger: logging.Logger,
     ) -> None:
-        """Set up the sensor tester.
+        """Create the sensor tester.
 
         Args:
-            sensors (Sensors): The temperature sensors.
-            sensor_poller (SensorPoller): The poller of the temperature sensors.
+            sensors (Sensors): The sensors.
+            sensor_poller (SensorPoller): The poller of the sensors.
             gpio_inputs (GpioInputs): The GPIO inputs.
             outputs (Outputs): The outputs.
             frontend (Frontend): The frontend handler.
@@ -76,7 +76,7 @@ class SensorTester:
             str: The id of the test, which the outcome shown in the frontend carries.
 
         Raises:
-            ValueError: If the input has no temperature sensor, or its settings are not valid.
+            ValueError: If the input is not a sensor input, or its settings are not valid.
             SensorTestRefusedError: If a test is already running, or the sensor uses a GPIO pin of another input or of
                 an output.
 
@@ -92,7 +92,7 @@ class SensorTester:
             if index_id in input_ids and index_id not in self._sensors.get_ids():
                 msg = (
                     f"GPIO {pin} is used by input {index_id}, which is saved as another type of input: save it as "
-                    "a temperature sensor first"
+                    "a sensor input first"
                 )
                 raise SensorTestRefusedError(msg)
 
@@ -144,7 +144,7 @@ class SensorTester:
         return input_ids
 
     def _get_ids_of_outputs_using_pin(self, pin: int) -> list[int]:
-        return [output.config.index_id for output in self._outputs.get_all() if pin in output.gpio_pins]
+        return [output.config.index_id for output in self._outputs.get_all() if pin in output.claimed_pins]
 
     def _run_test(self, test_id: str, sensor: Sensor) -> None:
         index_id = sensor.config.index_id
@@ -192,15 +192,15 @@ class SensorTester:
 
     def _release_pins(self, sensor: Sensor) -> None:
         try:
-            for pin in sensor.gpio_pins:
-                # Leave the pin to the inputs of another type and to the outputs that use it
+            for pin in sensor.claimed_pins:
+                # Leave the pin to the inputs of another type and to the outputs that claim it
                 other_input_ids = set(self._get_ids_of_inputs_using_pin(pin)) - self._sensors.get_ids()
                 if other_input_ids or self._get_ids_of_outputs_using_pin(pin):
                     continue
 
-                # Set up the pin again for the loaded sensors that use it, or release it if none does
+                # Set up the pin again for the loaded sensors that claim it, or release it if none does
                 loaded_sensors = [
-                    loaded_sensor for loaded_sensor in self._sensors.get_all() if pin in loaded_sensor.gpio_pins
+                    loaded_sensor for loaded_sensor in self._sensors.get_all() if pin in loaded_sensor.claimed_pins
                 ]
                 for loaded_sensor in loaded_sensors:
                     loaded_sensor.setup()

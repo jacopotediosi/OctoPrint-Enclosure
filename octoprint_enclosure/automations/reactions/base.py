@@ -26,10 +26,10 @@ class ReactionType(LabeledEnum):
 class ReactionConfig(BaseConfig):
     """The configuration shared by all the automation reactions."""
 
-    type_field_name = "reaction_type"
+    variant_field_name = "reaction_type"
 
-    reaction_type: ReactionType = config_field(label=N_("Reaction"))
-    """The type of the reaction."""
+    reaction_type: ReactionType = config_field(label=N_("Reaction Type"))
+    """The type of the automation reaction."""
 
 
 _ConfigT = TypeVar("_ConfigT", bound=ReactionConfig)
@@ -39,13 +39,13 @@ class Reaction(Generic[_ConfigT]):
     """What an automation does, generic over the type of its configuration."""
 
     config_class: type[_ConfigT]
-    """The dataclass of the configuration, whose fields are named like the keys of the settings of the automation."""
+    """The dataclass of the configuration, whose fields are named like the keys of the settings of the reaction."""
 
     config: _ConfigT
     """The configuration of the reaction."""
 
     def __init__(self, config: _ConfigT) -> None:
-        """Set up the reaction.
+        """Create the reaction.
 
         Args:
             config (_ConfigT): The configuration of the automation reaction.
@@ -59,10 +59,10 @@ class Reaction(Generic[_ConfigT]):
         settings: dict,
         setpoint_classes: Mapping[int, type[Setpoint]],
     ) -> Self:
-        """Create the reaction from the settings of its automation.
+        """Create the automation reaction from its settings.
 
         Args:
-            settings (dict): The settings of the automation.
+            settings (dict): The settings of the automation reaction.
             setpoint_classes (Mapping[int, type[Setpoint]]): The class of the setpoint of each output, by the id of
                 the output.
 

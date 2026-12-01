@@ -25,7 +25,7 @@ class Notifications:
     """The notifications sent when something happens on the enclosure."""
 
     def __init__(self, settings: Settings, logger: logging.Logger) -> None:
-        """Set up the sending of notifications.
+        """Create the notifications.
 
         Args:
             settings (Settings): The plugin settings.

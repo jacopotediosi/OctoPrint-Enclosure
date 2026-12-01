@@ -30,7 +30,7 @@ HexInt = NewType("HexInt", int)
 """An integer saved in hexadecimal, such as an I2C address: "76" and "0x76" are both read as 118."""
 
 SensorInputId = NewType("SensorInputId", int)
-"""The id of an input with a temperature sensor."""
+"""The id of a sensor input."""
 
 GpioInputId = NewType("GpioInputId", int)
 """The id of a GPIO input."""

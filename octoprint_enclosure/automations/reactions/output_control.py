@@ -19,14 +19,14 @@ class OutputControlConfig(OutputSetpointConfig, ReactionConfig):
     }
 
     controlled_io: OutputId = config_field(
-        label=N_("Controlled IO"),
-        help_text=N_("Output to control when the event happens."),
+        label=N_("Output"),
+        help_text=N_("Output to control when the trigger fires."),
     )
     """The id of the output to control."""
 
     controlled_io_set_state: OutputSetState = config_field(
-        label=N_("Set Controlled IO State"),
-        help_text=N_("Whether to turn the controlled IO on or off, or to toggle it, when the event happens."),
+        label=N_("Set Output State"),
+        help_text=N_("Whether to turn the output on or off, or to toggle it, when the trigger fires."),
     )
     """What to do with the output."""
 

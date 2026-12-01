@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import override
 
-from octoprint_enclosure.automations import AutomationError, ToggleTimerAutomation
-from octoprint_enclosure.engine.control_loop.messages import SwitchToggleTimerOutput
+from octoprint_enclosure.automations import AutomationError, OnOffCycleAutomation
+from octoprint_enclosure.engine.control_loop.messages import SwitchOnOffCycleOutput
 from octoprint_enclosure.outputs import OutputSetState
 
-from .base import Decision
+from .base import Decider
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -23,10 +23,10 @@ if TYPE_CHECKING:
     from .output_control import OutputControl
 
 
-class ToggleTimerDecision(Decision):
-    """The decision regarding the toggle timers.
+class OnOffCycleDecider(Decider):
+    """Takes the decisions regarding the on/off cycles.
 
-    Each timer turns an output on and off in turn, while its conditions are satisfied.
+    Each on/off cycle turns an output on and off in turn, while its conditions are satisfied.
     """
 
     _automations: Automations
@@ -45,7 +45,7 @@ class ToggleTimerDecision(Decision):
         put: Callable[[Message | AutomationEvent], object],
         logger: logging.Logger,
     ) -> None:
-        """Set up the decision regarding the toggle timers automations.
+        """Create the decider regarding the on/off cycle automations.
 
         Args:
             automations (Automations): The automations.
@@ -65,8 +65,8 @@ class ToggleTimerDecision(Decision):
 
     @override
     def decide(self, readings: Mapping[int, Reading], conditions_state: ConditionsState) -> None:
-        """Start the toggle timers whose conditions are satisfied, and stop the running ones whose aren't."""
-        for automation in self._automations.get_all(ToggleTimerAutomation):
+        """Start the on/off cycles whose conditions are satisfied, and stop the running ones whose aren't."""
+        for automation in self._automations.get_enabled(OnOffCycleAutomation):
             satisfied = automation.conditions_satisfied(conditions_state)
             if satisfied and not automation.is_running:
                 self._switch_and_schedule_next(automation, turn_on=True)
@@ -74,14 +74,14 @@ class ToggleTimerDecision(Decision):
                 self._stop_and_turn_off(automation)
 
     @override
-    def react(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
+    def handle_automation_event(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
         pass
 
-    def switch_output(self, message: SwitchToggleTimerOutput, conditions_state: ConditionsState) -> None:
-        """Turn the output of a toggle timer on or off.
+    def switch_output(self, message: SwitchOnOffCycleOutput, conditions_state: ConditionsState) -> None:
+        """Turn the output of an on/off cycle on or off.
 
         Args:
-            message (SwitchToggleTimerOutput): The toggle timer automation as it was when the time started, and whether
+            message (SwitchOnOffCycleOutput): The on/off cycle automation as it was when the time started, and whether
                 to turn its output on or off.
             conditions_state (ConditionsState): The current state of the things that the automation conditions check.
 
@@ -89,7 +89,7 @@ class ToggleTimerDecision(Decision):
         index_id = message.automation.config.index_id
 
         try:
-            automation = self._automations.get(index_id, ToggleTimerAutomation)
+            automation = self._automations.get(index_id, OnOffCycleAutomation)
         except AutomationError as error:
             self._logger.debug("Can't toggle the output of automation %s: %s", index_id, error)
             return
@@ -106,13 +106,13 @@ class ToggleTimerDecision(Decision):
         else:
             self._switch_and_schedule_next(automation, turn_on=message.turn_on)
 
-    def _switch_and_schedule_next(self, automation: ToggleTimerAutomation, *, turn_on: bool) -> None:
+    def _switch_and_schedule_next(self, automation: OnOffCycleAutomation, *, turn_on: bool) -> None:
         config = automation.config
         index_id = config.index_id
-        state = OutputSetState.ON if turn_on else OutputSetState.OFF
+        set_state = OutputSetState.ON if turn_on else OutputSetState.OFF
 
         origin = f"automation {index_id}"
-        if not self._output_control.control(config.output, state, config, origin, log_level=logging.DEBUG):
+        if not self._output_control.control(config.output, set_state, config, origin, log_level=logging.DEBUG):
             self._logger.debug("Automation %s can't control output %s", index_id, config.output)
             automation.stop()
             return
@@ -122,11 +122,11 @@ class ToggleTimerDecision(Decision):
         automation.start()
         self._scheduler.schedule(
             f"automation:{index_id}:toggle",
-            config.toggle_timer_on if turn_on else config.toggle_timer_off,
-            partial(self._put, SwitchToggleTimerOutput(automation, turn_on=not turn_on)),
+            config.on_seconds if turn_on else config.off_seconds,
+            partial(self._put, SwitchOnOffCycleOutput(automation, turn_on=not turn_on)),
         )
 
-    def _stop_and_turn_off(self, automation: ToggleTimerAutomation) -> None:
+    def _stop_and_turn_off(self, automation: OnOffCycleAutomation) -> None:
         index_id = automation.config.index_id
         output_id = automation.config.output
 

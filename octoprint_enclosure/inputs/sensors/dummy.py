@@ -49,7 +49,7 @@ class DummyValue:
     """How much the value changes at each reading by itself."""
 
     def __init__(self, minimum: float, maximum: float, delta: float) -> None:
-        """Set up the value, starting at random between the minimum and the maximum.
+        """Create the value, starting at random between the minimum and the maximum.
 
         Args:
             minimum (float): The lowest value of the swing.
@@ -117,7 +117,7 @@ class DummySensor(Sensor[DummyConfig]):
     """Tells whether a dehumidifier is drying the sensor, or None if it can't tell."""
 
     def __init__(self, config: DummyConfig, gpio: GpioBackend, logger: logging.Logger) -> None:
-        """Set up the sensor.
+        """Create the sensor.
 
         Args:
             config (DummyConfig): The configuration of the sensor.

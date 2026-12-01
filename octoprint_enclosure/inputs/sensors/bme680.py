@@ -18,21 +18,21 @@ GAS_HEATER_DURATION_MS = 150
 GAS_REFERENCE_READINGS = 10
 
 # Air quality score, from 0 (bad) to 100 (good).
-# The humidity weighs 25% and is best around HUMIDITY_RELATIVE_REFERENCE.
-# The gas resistance weighs 75% and is best from GAS_OHM_UPPER_LIMIT up.
+# The humidity weighs 25% and is best around HUMIDITY_REFERENCE_PERCENT.
+# The gas resistance weighs 75% and is best from GAS_UPPER_LIMIT_OHM up.
 HUMIDITY_WEIGHT = 0.25
-HUMIDITY_RELATIVE_REFERENCE = 40
-HUMIDITY_RELATIVE_REFERENCE_MARGIN = 2
+HUMIDITY_REFERENCE_PERCENT = 40
+HUMIDITY_REFERENCE_MARGIN_PERCENT = 2
 GAS_WEIGHT = 0.75
-GAS_OHM_LOWER_LIMIT = 5000
-GAS_OHM_UPPER_LIMIT = 50000
+GAS_LOWER_LIMIT_OHM = 5000
+GAS_UPPER_LIMIT_OHM = 50000
 
 
 @dataclass(frozen=True)
 class Bme680Config(SensorInputConfig):
     """The configuration of a BME680 sensor."""
 
-    type_help = N_(
+    help_text = N_(
         "The sensor connects to the I2C bus: SDA to GPIO 2 (SDA), SCL to GPIO 3 (SCL). I2C needs to be enabled: run "
         "<code>sudo raspi-config</code> and enable I2C in the interface options.",
     )
@@ -75,18 +75,18 @@ class Bme680Sensor(Sensor[Bme680Config]):
             gas_reference /= GAS_REFERENCE_READINGS
 
         # Air quality score: each part goes from 0 (worst) to 1 (best)
-        if abs(humidity - HUMIDITY_RELATIVE_REFERENCE) <= HUMIDITY_RELATIVE_REFERENCE_MARGIN:
+        if abs(humidity - HUMIDITY_REFERENCE_PERCENT) <= HUMIDITY_REFERENCE_MARGIN_PERCENT:
             humidity_score = 1.0
-        elif humidity < HUMIDITY_RELATIVE_REFERENCE:
-            humidity_score = humidity / HUMIDITY_RELATIVE_REFERENCE
+        elif humidity < HUMIDITY_REFERENCE_PERCENT:
+            humidity_score = humidity / HUMIDITY_REFERENCE_PERCENT
         else:
-            humidity_score = (100 - humidity) / (100 - HUMIDITY_RELATIVE_REFERENCE)
-        gas_reference = clamp(gas_reference, GAS_OHM_LOWER_LIMIT, GAS_OHM_UPPER_LIMIT)
-        gas_score = (gas_reference - GAS_OHM_LOWER_LIMIT) / (GAS_OHM_UPPER_LIMIT - GAS_OHM_LOWER_LIMIT)
+            humidity_score = (100 - humidity) / (100 - HUMIDITY_REFERENCE_PERCENT)
+        gas_reference = clamp(gas_reference, GAS_LOWER_LIMIT_OHM, GAS_UPPER_LIMIT_OHM)
+        gas_score = (gas_reference - GAS_LOWER_LIMIT_OHM) / (GAS_UPPER_LIMIT_OHM - GAS_LOWER_LIMIT_OHM)
         air_quality = (HUMIDITY_WEIGHT * humidity_score + GAS_WEIGHT * gas_score) * 100
 
         return Reading(
             temperature=round(temperature, 1),
             humidity=round(humidity, 1),
-            airquality=round(air_quality, 1),
+            air_quality=round(air_quality, 1),
         )

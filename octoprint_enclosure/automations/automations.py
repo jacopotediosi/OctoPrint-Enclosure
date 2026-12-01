@@ -22,12 +22,12 @@ _AutomationT = TypeVar("_AutomationT", bound=Automation)
 
 
 class _InvalidAutomation(Automation[AutomationConfig]):
-    """An automation that can't be set up."""
+    """An invalid automation."""
 
     config_class = AutomationConfig
 
     reason: str
-    """Why the automation can't be set up."""
+    """Why the automation is invalid."""
 
     def __init__(self, config: AutomationConfig, reason: str, logger: logging.Logger) -> None:
         super().__init__(config, logger)
@@ -43,7 +43,7 @@ class Automations:
     """The automation with each id."""
 
     def __init__(self, logger: logging.Logger) -> None:
-        """Set up the automations, with none until some settings are loaded.
+        """Create the automations, with none until some settings are loaded.
 
         Args:
             logger (logging.Logger): The logger to write to.
@@ -82,16 +82,16 @@ class Automations:
         self._automations = automations
 
     def check_links(self, sensors: Sensors, gpio_inputs: GpioInputs, outputs: Outputs, actions: Actions) -> None:
-        """Check the links of the automations to the other entries, and log a warning for each one that doesn't exist.
+        """Check the links of the automations to the other settings items, and log a warning for each missing one.
 
         Args:
-            sensors (Sensors): The sensors inputs.
+            sensors (Sensors): The sensors.
             gpio_inputs (GpioInputs): The GPIO inputs.
             outputs (Outputs): The outputs.
             actions (Actions): The actions.
 
         """
-        # The name and the known ids of the entries of each type an automation can be linked to
+        # The name and the known ids of the settings items of each type an automation can be linked to
         known_ids: dict[Any, tuple[str, set[int]]] = {
             SensorInputId: ("sensor input", sensors.get_ids()),
             GpioInputId: ("GPIO input", gpio_inputs.get_ids()),
@@ -113,7 +113,7 @@ class Automations:
                     )
 
     def get(self, index_id: int, automation_class: type[_AutomationT]) -> _AutomationT:
-        """Get an automation that is set up.
+        """Get a valid automation, enabled or not.
 
         Args:
             index_id (int): The id of the automation.
@@ -123,7 +123,7 @@ class Automations:
             _AutomationT: The automation.
 
         Raises:
-            AutomationError: If no automation of that class is set up with that id.
+            AutomationError: If no automation has that id, or it is invalid, or it isn't of that class.
 
         """
         automation = self._automations.get(index_id)
@@ -133,15 +133,14 @@ class Automations:
         if isinstance(automation, automation_class):
             return automation
 
-        msg = "The automation is not set up"
+        msg = "No automation has that id" if automation is None else "The automation is of another type"
         raise AutomationError(msg)
 
-    def get_all(self, automation_class: type[_AutomationT], *, include_disabled: bool = False) -> list[_AutomationT]:
-        """Get the automations that are set up, having a certain class.
+    def get_all(self, automation_class: type[_AutomationT]) -> list[_AutomationT]:
+        """Get the valid automations having a certain class, enabled or not.
 
         Args:
             automation_class (type[_AutomationT]): The class the automations must be an instance of.
-            include_disabled (bool): Whether to include the disabled automations too, which do nothing.
 
         Returns:
             list[_AutomationT]: The automations.
@@ -150,13 +149,23 @@ class Automations:
         return [
             automation
             for automation in self._automations.values()
-            if not isinstance(automation, _InvalidAutomation)
-            and isinstance(automation, automation_class)
-            and (include_disabled or automation.enabled)
+            if not isinstance(automation, _InvalidAutomation) and isinstance(automation, automation_class)
         ]
 
+    def get_enabled(self, automation_class: type[_AutomationT]) -> list[_AutomationT]:
+        """Get the valid and enabled automations having a certain class.
+
+        Args:
+            automation_class (type[_AutomationT]): The class the automations must be an instance of.
+
+        Returns:
+            list[_AutomationT]: The enabled automations.
+
+        """
+        return [automation for automation in self.get_all(automation_class) if automation.enabled]
+
     def get_triggered(self, event: AutomationEvent, automation_class: type[_AutomationT]) -> list[_AutomationT]:
-        """Get the automations having a certain class that an event starts.
+        """Get the valid and enabled automations having a certain class whose trigger fires on an event.
 
         Args:
             event (AutomationEvent): What happened.
@@ -168,15 +177,12 @@ class Automations:
         """
         return [
             automation
-            for automation in self._automations.values()
-            if isinstance(automation, automation_class)
-            and automation.enabled
-            and automation.trigger is not None
-            and automation.trigger.matches(event)
+            for automation in self.get_enabled(automation_class)
+            if automation.trigger is not None and automation.trigger.fires_on(event)
         ]
 
     def get_gpio_input_edges(self) -> dict[int, set[Edge]]:
-        """Get the edges of the GPIO inputs that start the automations.
+        """Get the edges of the GPIO inputs on which the triggers of the automations fire.
 
         Returns:
             dict[int, set[Edge]]: The edges of each input, by the id of the input.

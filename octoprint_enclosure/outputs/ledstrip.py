@@ -40,7 +40,7 @@ class LedstripOutput(ColorOutput[LedstripConfig]):
 
     @property
     @override
-    def gpio_pins(self) -> frozenset[int]:
+    def claimed_pins(self) -> frozenset[int]:
         return frozenset({self.config.ledstrip_gpio_clk, self.config.ledstrip_gpio_dat})
 
     @override

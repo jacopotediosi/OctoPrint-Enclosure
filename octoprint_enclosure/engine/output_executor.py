@@ -65,7 +65,7 @@ class OutputExecutor:
     _thread: threading.Thread
 
     def __init__(self, outputs: Outputs, frontend: Frontend, logger: logging.Logger) -> None:
-        """Set up the executor and start executing.
+        """Create the executor and start executing.
 
         Args:
             outputs (Outputs): The outputs.
@@ -106,7 +106,7 @@ class OutputExecutor:
     def control(
         self,
         index_id: int,
-        state: OutputSetState,
+        set_state: OutputSetState,
         setpoint: Setpoint | None,
         *,
         origin: str,
@@ -116,7 +116,7 @@ class OutputExecutor:
 
         Args:
             index_id (int): The id of the output.
-            state (OutputSetState): What to do with the output.
+            set_state (OutputSetState): What to do with the output.
             setpoint (Setpoint | None): The setpoint the output is turned on to, or None if it is turned off.
             origin (str): Who asks for it, e.g. "automation 40", "API", etc.
             log_level (int): The level at which the change of the output is logged.
@@ -127,14 +127,14 @@ class OutputExecutor:
             try:
                 output = self._get_switchable(index_id, setpoint)
 
-                if state is OutputSetState.TOGGLE:
+                if set_state is OutputSetState.TOGGLE:
                     is_on = output.is_on()
                     if is_on is None:
                         self._logger.debug("Can't toggle output %s: it can't be read", index_id)
                         return
                     on = not is_on
                 else:
-                    on = state is OutputSetState.ON
+                    on = set_state is OutputSetState.ON
 
                 if not on:
                     output.turn_off()

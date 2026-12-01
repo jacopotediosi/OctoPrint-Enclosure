@@ -48,7 +48,7 @@ class ColorOutput(Output[_ConfigT, ColorSetpoint]):
     """The last color set, or None if no color was set yet."""
 
     def __init__(self, config: _ConfigT, gpio: GpioBackend, i2c: I2cBackend, logger: logging.Logger) -> None:
-        """Set up the output.
+        """Create the output.
 
         Args:
             config (_ConfigT): The configuration of the output.

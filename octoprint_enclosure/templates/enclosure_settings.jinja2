@@ -1,4 +1,4 @@
-{% from "enclosure_macros.jinja2" import checkbox_control_group, gpio_alert, item_card, secret_control_group, select_control_group, text_control_group with context %}
+{% from "enclosure_macros.jinja2" import checkbox_control_group, gpio_alert, secret_control_group, select_control_group, settings_item_card, text_control_group with context %}
 <!-- ALERT (COMMON TO ALL TABS) -->
 {{ gpio_alert(plugin_enclosure_development_mode, plugin_enclosure_gpio_import_error, plugin_enclosure_gpio_numbering_is_board) }}
 <!-- SETTINGS FORMS (READ BY THE JAVASCRIPT) -->
@@ -39,7 +39,7 @@
             <hr />
             <form class="form-horizontal">
                 <div data-bind="foreach: pluginSettings().rpi_inputs">
-                    {% call item_card("rpi_inputs") %}
+                    {% call settings_item_card("rpi_inputs") %}
                         <div class="enclosure-sensor-test-wrapper"
                              data-bind="if: input_type() === 'temperature_sensor' && $root.hasSensorsTestPermission()">
                             <button type="button"
@@ -62,7 +62,7 @@
                 <div class="control-group">
                     <button type="button"
                             class="btn pull-right"
-                            data-bind="click: function() { $root.addItem('rpi_inputs', '{{ _('Input')|esq }}'); }">{{ _("Add input") }}</button>
+                            data-bind="click: function() { $root.addSettingsItem('rpi_inputs', '{{ _('Input')|esq }}'); }">{{ _("Add input") }}</button>
                 </div>
             </form>
         </div>
@@ -73,11 +73,11 @@
             </p>
             <hr />
             <form class="form-horizontal">
-                <div data-bind="foreach: pluginSettings().rpi_outputs">{{ item_card("rpi_outputs") }}</div>
+                <div data-bind="foreach: pluginSettings().rpi_outputs">{{ settings_item_card("rpi_outputs") }}</div>
                 <div class="control-group">
                     <button type="button"
                             class="btn pull-right"
-                            data-bind="click: function() { $root.addItem('rpi_outputs', '{{ _('Output')|esq }}'); }">{{ _("Add output") }}</button>
+                            data-bind="click: function() { $root.addSettingsItem('rpi_outputs', '{{ _('Output')|esq }}'); }">{{ _("Add output") }}</button>
                 </div>
             </form>
         </div>
@@ -88,11 +88,11 @@
             </p>
             <hr />
             <form class="form-horizontal">
-                <div data-bind="foreach: pluginSettings().actions">{{ item_card("actions") }}</div>
+                <div data-bind="foreach: pluginSettings().actions">{{ settings_item_card("actions") }}</div>
                 <div class="control-group">
                     <button type="button"
                             class="btn pull-right"
-                            data-bind="click: function() { $root.addItem('actions', '{{ _('Action')|esq }}'); }">{{ _("Add action") }}</button>
+                            data-bind="click: function() { $root.addSettingsItem('actions', '{{ _('Action')|esq }}'); }">{{ _("Add action") }}</button>
                 </div>
             </form>
         </div>
@@ -103,7 +103,7 @@
             </p>
             <hr />
             <form class="form-horizontal">
-                <div data-bind="foreach: pluginSettings().automations">{{ item_card("automations") }}</div>
+                <div data-bind="foreach: pluginSettings().automations">{{ settings_item_card("automations") }}</div>
                 <div class="control-group">
                     <button type="button"
                             class="btn pull-right"
@@ -128,14 +128,14 @@
                     {{ select_control_group("temperature_unit", _("Temperature Unit"), temperature_unit_options) }}
                     {{ select_control_group("notification_provider", _("Notification Provider"), [("", _("Disabled")), ("ifttt", "IFTTT")]) }}
                     <div data-bind="if: notification_provider() == 'ifttt'">
-                        {{ text_control_group("notification_event_name", _("Event Name"), _("As configured on the maker channel of IFTTT, without spaces.")) }}
+                        {{ text_control_group("notification_event_name", _("IFTTT Event Name"), _("As configured on the maker channel of IFTTT, without spaces.")) }}
                         {{ secret_control_group("notification_api_key", _("IFTTT API KEY")) }}
                         <div class="control-group" data-bind="foreach: notifications">
                             {% for key, label in [
-                                ("temperatureAction", _("Notify temperature actions")),
+                                ("temperatureAction", _("Notify rules triggered by temperature")),
                                 ("printer_action", _("Notify printer actions")),
-                                ("gpioAction", _("Notify gpio actions")),
-                                ("filamentChange", _("Notify filament change")),
+                                ("gpioAction", _("Notify rules triggered by GPIO inputs")),
+                                ("filamentChange", _("Notify filament runout")),
                                 ("printFinish", _("Notify finish prints")),
                             ] %}
                                 <div class="controls">
@@ -172,7 +172,7 @@
             </thead>
             <tbody>
                 <tr>
-                    <td>{{ _("Regular IO") }}</td>
+                    <td>{{ _("Switch") }}</td>
                     <td>
                         <code>ENC O&lt;id&gt; S&lt;0|1&gt;</code>
                         <br>

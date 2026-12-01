@@ -6,8 +6,8 @@ from .neopixel_direct import NeopixelDirectOutput
 from .neopixel_indirect import NeopixelIndirectOutput
 from .outputs import Outputs
 from .pwm import PwmOutput, PwmSetpoint
-from .regular import RegularOutput, RegularSetpoint
 from .setpoint import OutputSetpointConfig, Setpoint, config_with_setpoint_from_settings
+from .switch_output import SwitchOutput, SwitchSetpoint
 from .thermostat import Thermostat, ThermostatDeviceType, ThermostatOutput, ThermostatSetpoint, ThermostatStatus
 
 __all__ = [
@@ -24,9 +24,9 @@ __all__ = [
     "Outputs",
     "PwmOutput",
     "PwmSetpoint",
-    "RegularOutput",
-    "RegularSetpoint",
     "Setpoint",
+    "SwitchOutput",
+    "SwitchSetpoint",
     "Switchable",
     "Thermostat",
     "ThermostatDeviceType",

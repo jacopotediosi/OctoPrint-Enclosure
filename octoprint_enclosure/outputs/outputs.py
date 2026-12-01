@@ -26,13 +26,13 @@ _OutputT = TypeVar("_OutputT", bound=Output)
 
 
 class _InvalidOutput(Output[OutputConfig, Setpoint]):
-    """An output that can't be set up."""
+    """An invalid output."""
 
     config_class = OutputConfig
     setpoint_class = Setpoint
 
     reason: str
-    """Why the output can't be set up."""
+    """Why the output is invalid."""
 
     def __init__(
         self,
@@ -72,7 +72,7 @@ class Outputs:
     """The output with each id."""
 
     def __init__(self, gpio: GpioBackend, i2c: I2cBackend, sensors: Sensors, logger: logging.Logger) -> None:
-        """Set up the outputs, with none until some settings are loaded.
+        """Create the outputs, with none until some settings are loaded.
 
         Args:
             gpio (GpioBackend): The GPIO backend, with the API of RPi.GPIO.
@@ -91,8 +91,8 @@ class Outputs:
         """Load some outputs from their settings.
 
         An output whose settings didn't change is kept as it is, with its state and the hardware it drives.
-        An output that is gone, or whose settings changed, is turned off and stopped, and its pins are released
-        unless another output drives them. A new or changed output is set up.
+        An output that is gone, or whose settings changed, is turned off and stopped, and its claimed pins are
+        released unless another output claims them. A new or changed output is set up.
 
         Args:
             outputs_settings (Iterable[dict]): The settings of the outputs.
@@ -112,8 +112,8 @@ class Outputs:
             output_class = OUTPUTS[output_config.output_type]
             outputs[output_config.index_id] = self._create_output(output_class, output_config, output_settings)
 
-        # Turn off and stop the outputs that are gone or changed, and clear the GPIO pins no output drives
-        pins_in_use = {pin for output in outputs.values() for pin in output.gpio_pins}
+        # Turn off and stop the outputs that are gone or changed, and release the GPIO pins no output claims
+        still_claimed_pins = {pin for output in outputs.values() for pin in output.claimed_pins}
         for index_id, output in outputs_before.items():
             if outputs.get(index_id) is output:
                 continue
@@ -127,7 +127,7 @@ class Outputs:
             else:
                 self._logger.info("Output %s turned off by settings change", index_id)
 
-            self._release_hardware(index_id, output, pins_in_use)
+            self._release_hardware(index_id, output, still_claimed_pins)
 
         # Set up the outputs that are new or changed
         for index_id, output in list(outputs.items()):
@@ -145,8 +145,8 @@ class Outputs:
                     self._i2c,
                     self._get_output_logger(_InvalidOutput, index_id),
                 )
-                pins_in_use = {pin for other in outputs.values() for pin in other.gpio_pins}
-                self._release_hardware(index_id, output, pins_in_use)
+                still_claimed_pins = {pin for other in outputs.values() for pin in other.claimed_pins}
+                self._release_hardware(index_id, output, still_claimed_pins)
 
         self._outputs = outputs
 
@@ -163,7 +163,7 @@ class Outputs:
     def get(self, index_id: int, output_class: type[_OutputT]) -> _OutputT: ...
 
     def get(self, index_id: int, output_class: type[Output] | None = None) -> Output:
-        """Get an output that is set up.
+        """Get a valid output.
 
         Args:
             index_id (int): The id of the output.
@@ -173,7 +173,7 @@ class Outputs:
             Output: The output.
 
         Raises:
-            OutputError: If no output of that class is set up with that id.
+            OutputError: If no output has that id, or it is invalid, or it isn't of that class.
 
         """
         output = self._outputs.get(index_id)
@@ -183,7 +183,7 @@ class Outputs:
         if output is not None and (output_class is None or isinstance(output, output_class)):
             return output
 
-        msg = "The output is not set up"
+        msg = "No output has that id" if output is None else "The output is of another type"
         raise OutputError(msg)
 
     @overload
@@ -193,7 +193,7 @@ class Outputs:
     def get_all(self, output_class: type[_OutputT]) -> list[_OutputT]: ...
 
     def get_all(self, output_class: type[Output] | None = None) -> list[Output]:
-        """Get the outputs that are set up.
+        """Get the valid outputs.
 
         Args:
             output_class (type[Output] | None): The class the outputs must be an instance of, or None for any class.
@@ -218,11 +218,10 @@ class Outputs:
         return set(self._outputs)
 
     def get_setpoint_classes(self) -> dict[int, type[Setpoint]]:
-        """Get the classes of the setpoints of the outputs.
+        """Get the classes of the setpoints of the valid outputs.
 
         Returns:
-            dict[int, type[Setpoint]]: The class of the setpoint of each output that is set up, by the id of the
-                output.
+            dict[int, type[Setpoint]]: The class of the setpoint of each valid output, by the id of the output.
 
         """
         return {
@@ -256,10 +255,10 @@ class Outputs:
         logger.warning("%s", reason)
         return _InvalidOutput(reason, output_config, self._gpio, self._i2c, logger)
 
-    def _release_hardware(self, index_id: int, output: Output, pins_in_use: set[int]) -> None:
+    def _release_hardware(self, index_id: int, output: Output, still_claimed_pins: set[int]) -> None:
         try:
             output.release()
-            for pin in output.gpio_pins - pins_in_use:
+            for pin in output.claimed_pins - still_claimed_pins:
                 self._gpio.cleanup(pin)
         except Exception:
             self._logger.exception("Error releasing the hardware of output %s", index_id)

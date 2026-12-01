@@ -121,14 +121,14 @@ $(function () {
     self.accessViewModel = parameters[2]
     self.printerStateViewModel = parameters[3]
 
-    // Items shown in the tab and in the navbar
+    // Settings items shown in the tab and in the navbar
     self.inputs = ko.observableArray()
     self.outputs = ko.observableArray()
     self.actions = ko.observableArray()
     self.automations = ko.observableArray()
 
-    // Items of the settings lists whose card is open
-    self.openItems = ko.observableArray()
+    // Settings items whose card is open
+    self.openSettingsItems = ko.observableArray()
 
     // Runtime state of inputs, outputs and automations, by id
     self.inputStates = {}
@@ -138,8 +138,8 @@ $(function () {
     // Number of frontend pushes received, by kind of state
     self.pushCounts = { inputs: 0, outputs: 0, automations: 0 }
 
-    // Fields that the items of each settings list have, as the backend describes them
-    self.settingsFields = {}
+    // Keys that the settings items of each settings list have
+    self.settingsKeys = {}
 
     // The fields of the settings forms as the backend describes them, by their path
     self.settingsFieldsByPath = {}
@@ -239,108 +239,108 @@ $(function () {
     // ### Settings forms
     // ##########
 
-    self.formFields = function (form) {
-      const fields = []
-      const addField = function (field) {
-        const isNew = fields.every(function (added) {
-          return added.name !== field.name
+    self.formKeys = function (form) {
+      const keys = []
+      const addKey = function (key) {
+        const isNew = keys.every(function (added) {
+          return added.name !== key.name
         })
         if (isNew) {
-          fields.push(field)
+          keys.push(key)
         }
       }
       form.forEach(function (field) {
-        addField({
+        addKey({
           name: field.name,
           default: field.default,
           empty: field.empty,
-          fields: field.list_item_form === undefined ? null : self.formFields(field.list_item_form)
+          keys: field.nested_item_form === undefined ? null : self.formKeys(field.nested_item_form)
         });
         (field.variants || []).forEach(function (variant) {
-          self.formFields(variant.form).forEach(addField)
+          self.formKeys(variant.form).forEach(addKey)
         })
       })
-      return fields
+      return keys
     }
 
-    self.newItem = function (fields) {
+    self.newItem = function (keys) {
       const item = {}
-      fields.forEach(function (field) {
-        item[field.name] = ko.mapping.fromJS(field.default === null ? field.empty : field.default)
+      keys.forEach(function (key) {
+        item[key.name] = ko.mapping.fromJS(key.default === null ? key.empty : key.default)
       })
       return item
     }
 
-    self.addMissingKeys = function (fields, items) {
+    self.addMissingKeys = function (keys, items) {
       items.forEach(function (item) {
-        fields.forEach(function (field) {
-          const isList = field.fields !== null
-          if (item[field.name] === undefined || (isList && !Array.isArray(ko.unwrap(item[field.name])))) {
-            item[field.name] = ko.mapping.fromJS(field.empty)
+        keys.forEach(function (key) {
+          const isList = key.keys !== null
+          if (item[key.name] === undefined || (isList && !Array.isArray(ko.unwrap(item[key.name])))) {
+            item[key.name] = ko.mapping.fromJS(key.empty)
           }
           if (isList) {
-            self.addMissingKeys(field.fields, item[field.name]())
+            self.addMissingKeys(key.keys, item[key.name]())
           }
         })
       })
     }
 
     self.addMissingKeysToSettings = function () {
-      Object.keys(self.settingsFields).forEach(function (listName) {
-        const items = self.pluginSettings()[listName]()
-        self.addMissingKeys(self.settingsFields[listName], items)
+      Object.keys(self.settingsKeys).forEach(function (listName) {
+        const settingsItems = self.pluginSettings()[listName]()
+        self.addMissingKeys(self.settingsKeys[listName], settingsItems)
       })
     }
 
-    self.nextIndexId = function (items) {
-      const indexes = items.map(function (item) {
-        return parseInt(item.index_id(), 10) || 0
+    self.nextIndexId = function (settingsItems) {
+      const indexes = settingsItems.map(function (settingsItem) {
+        return parseInt(settingsItem.index_id(), 10) || 0
       })
       return indexes.length === 0 ? 1 : Math.max.apply(null, indexes) + 1
     }
 
-    self.addItem = function (listName, labelPrefix) {
-      const items = self.pluginSettings()[listName]
-      const item = self.newItem(self.settingsFields[listName])
-      item.index_id(self.nextIndexId(items()))
-      item.label(labelPrefix + ' ' + item.index_id())
-      self.openItems.push(item)
-      items.push(item)
-      return item
+    self.addSettingsItem = function (listName, labelPrefix) {
+      const settingsItems = self.pluginSettings()[listName]
+      const settingsItem = self.newItem(self.settingsKeys[listName])
+      settingsItem.index_id(self.nextIndexId(settingsItems()))
+      settingsItem.label(labelPrefix + ' ' + settingsItem.index_id())
+      self.openSettingsItems.push(settingsItem)
+      settingsItems.push(settingsItem)
+      return settingsItem
     }
 
-    self.removeItem = function (listName, item) {
+    self.removeSettingsItem = function (listName, settingsItem) {
       showConfirmationDialog({
-        message: _.sprintf(gettext('"%(label)s" will be removed.'), { label: _.escape(item.label()) }),
+        message: _.sprintf(gettext('"%(label)s" will be removed.'), { label: _.escape(settingsItem.label()) }),
         proceed: gettext('Remove'),
         onproceed: function () {
-          self.pluginSettings()[listName].remove(item)
-          self.openItems.remove(item)
+          self.pluginSettings()[listName].remove(settingsItem)
+          self.openSettingsItems.remove(settingsItem)
         }
       })
     }
 
-    self.isItemOpen = function (item) {
-      return self.openItems.indexOf(item) >= 0
+    self.isSettingsItemOpen = function (settingsItem) {
+      return self.openSettingsItems.indexOf(settingsItem) >= 0
     }
 
-    self.toggleItem = function (item) {
-      if (self.isItemOpen(item)) {
-        self.openItems.remove(item)
+    self.toggleSettingsItem = function (settingsItem) {
+      if (self.isSettingsItemOpen(settingsItem)) {
+        self.openSettingsItems.remove(settingsItem)
       } else {
-        self.openItems.push(item)
+        self.openSettingsItems.push(settingsItem)
       }
     }
 
     self.addAutomation = function () {
-      self.addNestedItem(self.addItem('automations', gettext('Automation')), 'reactions')
+      self.addNestedItem(self.addSettingsItem('automations', gettext('Automation')), 'reactions')
     }
 
     self.addNestedItem = function (automation, listName) {
-      const list = ko.utils.arrayFirst(self.settingsFields.automations, function (field) {
-        return field.name === listName
+      const list = ko.utils.arrayFirst(self.settingsKeys.automations, function (key) {
+        return key.name === listName
       })
-      automation[listName].push(self.newItem(list.fields))
+      automation[listName].push(self.newItem(list.keys))
     }
 
     self.settingsGpioInputs = ko.pureComputed(function () {
@@ -349,14 +349,14 @@ $(function () {
       })
     })
 
-    self.settingsTemperatureSensors = ko.pureComputed(function () {
+    self.settingsSensorInputs = ko.pureComputed(function () {
       return self.pluginSettings().rpi_inputs().filter(function (item) {
         return item.input_type() === 'temperature_sensor'
       })
     })
 
     self.settingsHumiditySensors = ko.pureComputed(function () {
-      return self.settingsTemperatureSensors().filter(function (sensor) {
+      return self.settingsSensorInputs().filter(function (sensor) {
         return self.measuresHumidity(sensor.temp_sensor_type())
       })
     })
@@ -388,12 +388,12 @@ $(function () {
         // Register the field
         self.settingsFieldsByPath[field.path] = field
 
-        // Register the form of the items of a list
-        if (field.list_item_form !== undefined) {
-          self.registerSettingsFields(field.list_item_form)
+        // Register the form of the nested items of a list
+        if (field.nested_item_form !== undefined) {
+          self.registerSettingsFields(field.nested_item_form)
         }
 
-        // Register the form that each choice of a field shows
+        // Register the form of each variant of a field
         ;(field.variants || []).forEach(function (variant) {
           self.registerSettingsFields(variant.form)
         })
@@ -408,27 +408,27 @@ $(function () {
         const deviceType = ko.unwrap(item[field.device_type_field])
         const deviceTypes = field.device_types_by_measurement_type
         if (deviceTypes.humidity.indexOf(deviceType) >= 0) return self.settingsHumiditySensors()
-        return deviceTypes.temperature.indexOf(deviceType) >= 0 ? self.settingsTemperatureSensors() : []
+        return deviceTypes.temperature.indexOf(deviceType) >= 0 ? self.settingsSensorInputs() : []
       }
 
-      // Give the PWM outputs, for the output of a PWM curve
+      // Give the PWM outputs, for the output of a PWM Linked to Temperature automation
       if (field.widget === 'pwm_output') return self.settingsPwmOutputs()
 
-      // Give the items of the kind of the link, for any other link
+      // Give the settings items of the kind of the link, for any other link
       return {
-        SensorInputId: self.settingsTemperatureSensors,
+        SensorInputId: self.settingsSensorInputs,
         GpioInputId: self.settingsGpioInputs,
         OutputId: self.pluginSettings().rpi_outputs,
         ActionId: self.pluginSettings().actions
       }[field.type]()
     }
 
-    self.outputType = function (outputId) {
+    self.settingsOutputType = function (outputId) {
       const output = self.findSettingsOutput(outputId)
       return output ? output.output_type() : ''
     }
 
-    self.thermostatDeviceType = function (outputId) {
+    self.settingsThermostatDeviceType = function (outputId) {
       const output = self.findSettingsOutput(outputId)
       return output ? output.temp_ctr_type() : ''
     }
@@ -444,7 +444,7 @@ $(function () {
       return Object.keys(visibleIf).every(function (name) {
         return visibleIf[name].indexOf(ko.unwrap(item[name])) >= 0
       }) && Object.keys(visibleIfOutputType).every(function (name) {
-        return visibleIfOutputType[name].indexOf(self.outputType(ko.unwrap(item[name]))) >= 0
+        return visibleIfOutputType[name].indexOf(self.settingsOutputType(ko.unwrap(item[name]))) >= 0
       })
     }
 
@@ -460,7 +460,7 @@ $(function () {
         return field.optional ? '' : gettext('Cannot be empty.')
       }
 
-      // Check the type, the linked item and the choices
+      // Check the type, the linked settings item and the choices
       const text = String(value).trim()
       const number = field.type === 'HexInt' ? parseInt(text, 16) : Number(text)
       const isNumberText = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text)
@@ -508,14 +508,14 @@ $(function () {
       // Check each field of a form, and the forms it contains
       const isFormInvalid = function (form, item) {
         return form.some(function (field) {
-          // Check the settings of each item of a list
-          if (field.list_item_form !== undefined) {
-            return item[field.name]().some(function (listItem) {
-              return isFormInvalid(field.list_item_form, listItem)
+          // Check the settings of each nested item of a list
+          if (field.nested_item_form !== undefined) {
+            return item[field.name]().some(function (nestedItem) {
+              return isFormInvalid(field.nested_item_form, nestedItem)
             })
           }
 
-          // Check any other field, and the form it shows for the value chosen, if it has choices
+          // Check any other field, and the form of its chosen variant, if it has variants
           const variant = (field.variants || []).filter(function (variant) {
             return String(variant.value) === String(ko.unwrap(item[field.name]))
           })[0]
@@ -523,11 +523,12 @@ $(function () {
             (variant !== undefined && isFormInvalid(variant.form, item))
         })
       }
-      return isFormInvalid(self.settingsFieldsByPath[listPath].list_item_form, item)
+      const listField = self.settingsFieldsByPath[listPath]
+      return isFormInvalid(listField.settings_item_form || listField.nested_item_form, item)
     }
 
     self.reportInvalidSettingsItems = function () {
-      // Find the items that are not valid, in every settings list, by their kind and id
+      // Find the settings items that are not valid, in every settings list, by their kind and id
       const kindByListName = {
         rpi_inputs: gettext('Input'),
         rpi_outputs: gettext('Output'),
@@ -536,9 +537,9 @@ $(function () {
       }
       const names = []
       Object.keys(kindByListName).forEach(function (listName) {
-        self.pluginSettings()[listName]().forEach(function (item) {
-          if (self.isSettingsInvalid(listName, item)) {
-            names.push(kindByListName[listName] + ' ' + ko.unwrap(item.index_id))
+        self.pluginSettings()[listName]().forEach(function (settingsItem) {
+          if (self.isSettingsInvalid(listName, settingsItem)) {
+            names.push(kindByListName[listName] + ' ' + ko.unwrap(settingsItem.index_id))
           }
         })
       })
@@ -679,17 +680,17 @@ $(function () {
       }
     }
 
-    self.attachStates = function (items, states, newState) {
+    self.attachStates = function (settingsItems, states, newState) {
       const kept = {}
-      const wrapped = items.map(function (item) {
-        const indexId = item.index_id()
-        kept[indexId] = states[indexId] || newState(item)
-        return $.extend({}, item, kept[indexId])
+      const wrapped = settingsItems.map(function (settingsItem) {
+        const indexId = settingsItem.index_id()
+        kept[indexId] = states[indexId] || newState(settingsItem)
+        return $.extend({}, settingsItem, kept[indexId])
       })
-      return { states: kept, items: wrapped }
+      return { states: kept, settingsItems: wrapped }
     }
 
-    self.loadItemsFromSettings = function () {
+    self.loadSettingsItems = function () {
       const settings = self.pluginSettings()
       const inputs = self.attachStates(settings.rpi_inputs(), self.inputStates, self.newInputState)
       const outputs = self.attachStates(settings.rpi_outputs(), self.outputStates, self.newOutputState)
@@ -697,20 +698,20 @@ $(function () {
       self.inputStates = inputs.states
       self.outputStates = outputs.states
       self.automationStates = automations.states
-      self.inputs(inputs.items)
-      self.outputs(outputs.items)
+      self.inputs(inputs.settingsItems)
+      self.outputs(outputs.settingsItems)
       self.actions(settings.actions())
-      self.automations(automations.items)
+      self.automations(automations.settingsItems)
     }
 
     self.applyState = function (data) {
       const states = { inputs: self.inputStates, outputs: self.outputStates, automations: self.automationStates }
       Object.keys(states).forEach(function (kind) {
-        (data[kind] || []).forEach(function (item) {
-          const state = states[kind][item.id] || {}
+        (data[kind] || []).forEach(function (settingsItem) {
+          const state = states[kind][settingsItem.id] || {}
           Object.keys(state).forEach(function (key) {
-            if (Object.prototype.hasOwnProperty.call(item, key)) {
-              state[key](item[key])
+            if (Object.prototype.hasOwnProperty.call(settingsItem, key)) {
+              state[key](settingsItem[key])
             }
           })
         })
@@ -724,12 +725,12 @@ $(function () {
 
       Object.keys(self.pushCounts).forEach(function (kind) {
         const pushCount = self.pushCounts[kind]
-        OctoPrint.get(self.buildPluginUrl(kind)).done(function (items) {
+        OctoPrint.get(self.buildPluginUrl(kind)).done(function (settingsItems) {
           if (self.pushCounts[kind] !== pushCount) {
             return
           }
           const data = {}
-          data[kind] = items
+          data[kind] = settingsItems
           self.applyState(data)
         })
       })
@@ -739,14 +740,14 @@ $(function () {
     // ### Tab and navbar
     // ##########
 
-    self.temperatureSensors = ko.pureComputed(function () {
+    self.sensorInputs = ko.pureComputed(function () {
       return self.inputs().filter(function (item) {
         return item.input_type() === 'temperature_sensor'
       })
     })
 
-    self.navbarTemperatureSensors = ko.pureComputed(function () {
-      return self.temperatureSensors().filter(function (item) {
+    self.navbarSensorInputs = ko.pureComputed(function () {
+      return self.sensorInputs().filter(function (item) {
         return item.temp_sensor_navbar()
       })
     })
@@ -765,9 +766,9 @@ $(function () {
       return ko.unwrap(item.output_type || item.action_type)
     }
 
-    self.tabTemperatureTableRows = ko.pureComputed(function () {
+    self.tabSensorTableRows = ko.pureComputed(function () {
       const rows = []
-      self.temperatureSensors().forEach(function (sensor) {
+      self.sensorInputs().forEach(function (sensor) {
         const thermostats = self.linkedThermostats(sensor.index_id());
         (thermostats.length ? thermostats : [null]).forEach(function (thermostat, index) {
           rows.push({ sensor, thermostat, first: index === 0, rowspan: Math.max(thermostats.length, 1) })
@@ -788,19 +789,19 @@ $(function () {
       })
     })
 
-    self.tabFilamentSensors = ko.pureComputed(function () {
+    self.tabFilamentRunoutAutomations = ko.pureComputed(function () {
       return self.automations().filter(function (item) {
-        return item.automation_type() === 'filament' && item.input() !== '' && item.show_in_tab()
+        return item.automation_type() === 'filament_runout' && item.input() !== '' && item.show_in_tab()
       })
     })
 
-    self.tabAutomations = ko.pureComputed(function () {
+    self.tabOtherAutomations = ko.pureComputed(function () {
       return self.automations().filter(function (item) {
-        return item.show_in_tab() && item.automation_type() !== 'filament' && self.controlledOutputIds(item).length !== 1
+        return item.show_in_tab() && item.automation_type() !== 'filament_runout' && self.controlledOutputIds(item).length !== 1
       })
     })
 
-    self.hasActiveTemperatureCurve = function (outputId) {
+    self.hasEnabledPwmTemperatureLinked = function (outputId) {
       return self.automations().some(function (automation) {
         return automation.automation_type() === 'pwm_temperature_linked' && self.isSameId(automation.output(), outputId) && automation.enabled()
       })
@@ -819,7 +820,7 @@ $(function () {
 
     self.controlledOutputIds = function (automation) {
       let outputIds = []
-      if (automation.automation_type() === 'pwm_temperature_linked' || automation.automation_type() === 'toggle_timer') {
+      if (automation.automation_type() === 'pwm_temperature_linked' || automation.automation_type() === 'on_off_cycle') {
         outputIds = [automation.output()]
       } else if (automation.automation_type() === 'rule') {
         outputIds = automation.reactions().filter(function (reaction) {
@@ -849,7 +850,7 @@ $(function () {
     }
 
     self.hasAnySensorWithHumidity = function () {
-      return self.temperatureSensors().some(function (sensor) {
+      return self.sensorInputs().some(function (sensor) {
         return self.measuresHumidity(sensor.temp_sensor_type())
       })
     }
@@ -931,21 +932,22 @@ $(function () {
       self.sensorTypesByMeasurementType = JSON.parse($('#enclosure-sensor-types-by-measurement-type').text())
       self.temperatureUnits = JSON.parse($('#enclosure-temperature-units').text())
 
-      // Read the settings forms, and register the fields and the forms of each settings list
+      // Read the settings forms, and register the keys, the fields and the forms of each settings list
       const forms = JSON.parse($('#enclosure-settings-forms').text())
       Object.keys(forms).forEach(function (listName) {
-        self.settingsFields[listName] = self.formFields(forms[listName])
-        self.registerSettingsFields([{ path: listName, list_item_form: forms[listName] }])
+        self.settingsKeys[listName] = self.formKeys(forms[listName])
+        self.settingsFieldsByPath[listName] = { path: listName, settings_item_form: forms[listName] }
+        self.registerSettingsFields(forms[listName])
       })
 
       // Add the keys missing from the settings items, now and every time a settings list changes
       self.addMissingKeysToSettings()
-      Object.keys(self.settingsFields).forEach(function (listName) {
+      Object.keys(self.settingsKeys).forEach(function (listName) {
         self.pluginSettings()[listName].subscribe(self.addMissingKeysToSettings)
       })
 
-      // Load items from settings
-      self.loadItemsFromSettings()
+      // Load the settings items
+      self.loadSettingsItems()
 
       // Mask or unmask a secret field when its reveal button is clicked
       $('#settings_plugin_enclosure').on('click', 'button[data-toggle="reveal"]', function () {
@@ -959,7 +961,7 @@ $(function () {
     }
 
     self.onSettingsBeforeSave = function () {
-      self.loadItemsFromSettings()
+      self.loadSettingsItems()
       self.reportInvalidSettingsItems()
     }
 
@@ -974,7 +976,7 @@ $(function () {
     self.onUserPermissionsChanged = self.onUserLoggedIn = self.onUserLoggedOut = self.onServerReconnect = self.refreshState
 
     self.onSettingsShown = function () {
-      self.openItems.removeAll()
+      self.openSettingsItems.removeAll()
       self.lastSensorTest(null)
     }
 

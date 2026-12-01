@@ -13,12 +13,12 @@ from .base import Action, ActionConfig
 class PrinterCommand(LabeledEnum):
     """A command for the printer."""
 
-    RESUME = LabeledValue(value="resume", label=N_("Printer Resume"))
-    PAUSE = LabeledValue(value="pause", label=N_("Printer Pause"))
-    CANCEL = LabeledValue(value="cancel", label=N_("Printer Cancel"))
-    START = LabeledValue(value="start", label=N_("Start Print"))
-    TOGGLE = LabeledValue(value="toggle", label=N_("Printer Toggle (Connect / Pause / Resume)"))
-    TOGGLE_JOB = LabeledValue(value="toggle_job", label=N_("Job Toggle (Connect / Start / Cancel)"))
+    RESUME = LabeledValue(value="resume", label=N_("Resume print"))
+    PAUSE = LabeledValue(value="pause", label=N_("Pause print"))
+    CANCEL = LabeledValue(value="cancel", label=N_("Cancel print"))
+    START = LabeledValue(value="start", label=N_("Start print"))
+    TOGGLE = LabeledValue(value="toggle", label=N_("Pause/resume print (connect if disconnected)"))
+    TOGGLE_JOB = LabeledValue(value="toggle_job", label=N_("Start/cancel print (connect if disconnected)"))
 
 
 @dataclass(frozen=True)

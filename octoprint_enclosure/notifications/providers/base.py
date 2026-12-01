@@ -20,7 +20,7 @@ class NotificationProvider(ABC):
     """Delivers the notifications on the notification provider thread."""
 
     def __init__(self, settings: Settings, logger: logging.Logger) -> None:
-        """Set up the service and start delivering.
+        """Create the service and start delivering.
 
         Args:
             settings (Settings): The plugin settings.

@@ -12,17 +12,17 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class ItemResponse:
-    """An item, e.g. an input, output, action or automation."""
+class SettingsItemResponse:
+    """A settings item: an input, output, action or automation."""
 
     id: int
-    """The id of the item, unique among the items of its kind."""
+    """The id of the settings item, unique among the settings items of its kind."""
 
     type: str
-    """The type of the item."""
+    """The type of the settings item."""
 
     label: str
-    """The label given to the item."""
+    """The label given to the settings item."""
 
 
 @dataclass(frozen=True)
@@ -33,30 +33,32 @@ class ErrorResponse:
     """The problems found in the request, one message each."""
 
 
-def item_response(item: ItemResponse) -> Response:
-    """Build the response with an item.
+def settings_item_response(settings_item: SettingsItemResponse) -> Response:
+    """Build the response with a settings item.
 
     Args:
-        item (ItemResponse): The item.
+        settings_item (SettingsItemResponse): The settings item.
 
     Returns:
-        Response: The response, with the item as a JSON object.
+        Response: The response, with the settings item as a JSON object.
 
     """
-    return jsonify(asdict(item))
+    return jsonify(asdict(settings_item))
 
 
-def list_response(items: Iterable[ItemResponse]) -> Response:
-    """Build the response with a list of items.
+def settings_items_response(settings_items: Iterable[SettingsItemResponse]) -> Response:
+    """Build the response with a list of settings items.
 
     Args:
-        items (Iterable[ItemResponse]): The items.
+        settings_items (Iterable[SettingsItemResponse]): The settings items.
 
     Returns:
-        Response: The response, with the items as a JSON list ordered by id.
+        Response: The response, with the settings items as a JSON list ordered by id.
 
     """
-    return jsonify([asdict(item) for item in sorted(items, key=lambda item: item.id)])
+    return jsonify(
+        [asdict(settings_item) for settings_item in sorted(settings_items, key=lambda settings_item: settings_item.id)],
+    )
 
 
 def error_response(status: int, *errors: str) -> Response:

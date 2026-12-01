@@ -8,8 +8,8 @@ if TYPE_CHECKING:
 
     from octoprint_enclosure.automations import (
         AutomationEvent,
+        OnOffCycleAutomation,
         RuleAutomation,
-        ToggleTimerAutomation,
     )
     from octoprint_enclosure.outputs import OutputSetState, Setpoint
 
@@ -71,7 +71,7 @@ class ControlOutput(Message):
     index_id: int
     """The id of the output."""
 
-    state: OutputSetState
+    set_state: OutputSetState
     """What to do with the output."""
 
     setpoint: Setpoint | None
@@ -102,22 +102,22 @@ class SetAutomationEnabled(Message):
 
 
 @dataclass(frozen=True)
-class RunAutomationRuleReactions(Message):
+class RunRuleReactions(Message):
     """An automation rule must run its reactions."""
 
     rule: RuleAutomation
     """The rule whose reactions must be run."""
 
     event: AutomationEvent
-    """What started the rule."""
+    """The event the trigger of the rule fired on."""
 
 
 @dataclass(frozen=True)
-class SwitchToggleTimerOutput(Message):
-    """The output of a toggle timer automation must be turned on or off."""
+class SwitchOnOffCycleOutput(Message):
+    """The output of an on/off cycle automation must be turned on or off."""
 
-    automation: ToggleTimerAutomation
-    """The toggle timer automation."""
+    automation: OnOffCycleAutomation
+    """The on/off cycle automation."""
 
     turn_on: bool
     """Whether to turn the output on now, or off."""

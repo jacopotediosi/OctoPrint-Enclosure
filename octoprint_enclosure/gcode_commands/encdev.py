@@ -38,7 +38,7 @@ class _Command:
     """An @ENCDEV command."""
 
     pattern: str
-    """The regular expression the command (and its parameters) match."""
+    """The regular expression the parameters of the command match, e.g. "INPUT 1 PRESS"."""
 
     usage: str
     """The human-readable syntax of the command."""
@@ -64,7 +64,7 @@ class EncDevHandler:
     _commands: tuple[_Command, ...]
 
     def __init__(self, plugin_context: PluginContext) -> None:
-        """Set up the handler.
+        """Create the handler.
 
         Args:
             plugin_context (PluginContext): The plugin context.
@@ -126,26 +126,31 @@ class EncDevHandler:
             self._printer.log_lines("@ENCDEV commands are available only in development mode")
             return
 
-        line = " ".join(parameters.upper().split())
+        normalized_parameters = " ".join(parameters.upper().split())
         for encdev_command in self._commands:
-            match = re.fullmatch(encdev_command.pattern, line)
+            match = re.fullmatch(encdev_command.pattern, normalized_parameters)
             if match:
-                action = functools.partial(encdev_command.method, *match.groups())
+                command_call = functools.partial(encdev_command.method, *match.groups())
 
                 # Run outside the printer communication thread
-                threading.Thread(target=self._run, args=(action, line), name="EncDev", daemon=True).start()
+                threading.Thread(
+                    target=self._run,
+                    args=(command_call, normalized_parameters),
+                    name="EncDev",
+                    daemon=True,
+                ).start()
 
                 return
 
         self._send_usage_reply()
 
-    def _run(self, action: Callable[[], None], line: str) -> None:
+    def _run(self, command_call: Callable[[], None], normalized_parameters: str) -> None:
         try:
-            action()
+            command_call()
         except _CommandError as error:
             self._printer.log_lines(str(error))
         except Exception:
-            self._logger.exception("Error running @ENCDEV %s", line)
+            self._logger.exception("Error running @ENCDEV %s", normalized_parameters)
             self._printer.log_lines("@ENCDEV failed, see plugin logs")
 
     ##########
@@ -265,7 +270,7 @@ class EncDevHandler:
         try:
             sensor = self._sensors.get_dummy(config.index_id)
         except SensorInputError:
-            return f"{description}: not set up"
+            return f"{description}: not valid"
 
         state = " ".join(
             f"{prefix}={simulated.value} {prefix}MIN={simulated.minimum} {prefix}MAX={simulated.maximum}"
@@ -291,10 +296,10 @@ class EncDevHandler:
             config = gpio_input.config
             labels.setdefault(config.gpio_pin, []).append(f"Input {config.index_id} ({config.label})")
         for sensor in self._sensors.get_all():
-            for pin in sensor.gpio_pins:
+            for pin in sensor.claimed_pins:
                 labels.setdefault(pin, []).append(f"Sensor {sensor.config.index_id} ({sensor.config.label})")
         for output in self._outputs.get_all():
-            for pin in output.gpio_pins:
+            for pin in output.claimed_pins:
                 labels.setdefault(pin, []).append(f"Output {output.config.index_id} ({output.config.label})")
 
         return {pin: ", ".join(pin_labels) for pin, pin_labels in labels.items()}

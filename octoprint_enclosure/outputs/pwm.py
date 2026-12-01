@@ -66,7 +66,7 @@ class PwmOutput(Output[PwmConfig, PwmSetpoint]):
     """The duty cycle of the PWM, from 0 to 100."""
 
     def __init__(self, config: PwmConfig, gpio: GpioBackend, i2c: I2cBackend, logger: logging.Logger) -> None:
-        """Set up the output.
+        """Create the output.
 
         Args:
             config (PwmConfig): The configuration of the output.
@@ -86,7 +86,7 @@ class PwmOutput(Output[PwmConfig, PwmSetpoint]):
 
     @property
     @override
-    def gpio_pins(self) -> frozenset[int]:
+    def claimed_pins(self) -> frozenset[int]:
         return frozenset({self.config.gpio_pin})
 
     @override

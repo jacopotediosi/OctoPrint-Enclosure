@@ -30,16 +30,16 @@ class AutomationType(LabeledEnum):
     """The type of an automation."""
 
     RULE = LabeledValue(value="rule", label=N_("Rule (Trigger-Reaction)"))
-    FILAMENT = LabeledValue(value="filament", label=N_("Filament Sensor"))
+    FILAMENT_RUNOUT = LabeledValue(value="filament_runout", label=N_("Filament Runout"))
     PWM_TEMPERATURE_LINKED = LabeledValue(value="pwm_temperature_linked", label=N_("PWM Linked to Temperature"))
-    TOGGLE_TIMER = LabeledValue(value="toggle_timer", label=N_("Toggle Timer"))
+    ON_OFF_CYCLE = LabeledValue(value="on_off_cycle", label=N_("On/Off Cycle"))
 
 
 @dataclass(frozen=True)
 class AutomationConfig(BaseConfig):
     """The configuration shared by all the automations."""
 
-    type_field_name = "automation_type"
+    variant_field_name = "automation_type"
 
     index_id: int = config_field(label=N_("Id"), widget="id")
     """The id of the automation."""
@@ -68,19 +68,19 @@ class AutomationConfig(BaseConfig):
 
 @dataclass(frozen=True)
 class NestedItemListDefinition:
-    """Describes a list of items nested in the settings of an automation, e.g. its conditions."""
+    """Describes a list of nested items in the settings of an automation, e.g. its conditions."""
 
     settings_key: str
     """The key of the settings of the automation that holds the list."""
 
     item_label: str
-    """The name of one item of the list."""
+    """The name of one nested item of the list."""
 
     shared_item_config_class: type[BaseConfig]
-    """The dataclass of the configuration shared by all the items."""
+    """The dataclass of the configuration shared by all the nested items."""
 
-    item_type_classes: Mapping[Any, Any]
-    """The class implementing each type of item."""
+    variant_classes: Mapping[Any, Any]
+    """The class implementing each variant of nested item, e.g. each type of condition."""
 
 
 _ConfigT = TypeVar("_ConfigT", bound=AutomationConfig)
@@ -92,10 +92,10 @@ class Automation(Generic[_ConfigT]):
     config_class: type[_ConfigT]
     """The dataclass of the configuration, whose fields are named like the keys of the settings of the automation."""
 
-    config_type_classes: ClassVar[Mapping[Any, Any]] = {}
-    """The class implementing each type that the type field of the configuration chooses among, e.g. each trigger.
+    variant_classes: ClassVar[Mapping[Any, Any]] = {}
+    """The class implementing each value of the variant field of the configuration, e.g. each type of trigger of a rule.
 
-    Empty if the only type field of the configuration is the type of automation.
+    Empty if the configuration has no variant field besides the type of automation.
     """
 
     nested_item_lists: ClassVar[Sequence[NestedItemListDefinition]] = (
@@ -103,10 +103,10 @@ class Automation(Generic[_ConfigT]):
             settings_key="conditions",
             item_label=N_("Condition"),
             shared_item_config_class=ConditionConfig,
-            item_type_classes=CONDITIONS,
+            variant_classes=CONDITIONS,
         ),
     )
-    """The lists of items nested in the settings of the automation, e.g. its conditions."""
+    """The lists of nested items in the settings of the automation, e.g. its conditions."""
 
     config: _ConfigT
     """The configuration of the automation."""
@@ -120,7 +120,7 @@ class Automation(Generic[_ConfigT]):
     _logger: logging.Logger
 
     def __init__(self, config: _ConfigT, logger: logging.Logger, conditions: Sequence[Condition] = ()) -> None:
-        """Set up the automation.
+        """Create the automation.
 
         Args:
             config (_ConfigT): The configuration of the automation.
@@ -135,7 +135,7 @@ class Automation(Generic[_ConfigT]):
 
     @property
     def trigger(self) -> Trigger | None:
-        """What starts the automation, or None if no trigger does."""
+        """The trigger of the automation, or None if it has none."""
         return None
 
     @property

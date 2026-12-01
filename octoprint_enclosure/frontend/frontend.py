@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from octoprint.plugin.core import PluginManager
     from typing_extensions import Literal
 
-    from octoprint_enclosure.api.responses import ItemResponse
+    from octoprint_enclosure.api.responses import SettingsItemResponse
     from octoprint_enclosure.automations import Automations
     from octoprint_enclosure.inputs import GpioInputs, Reading, SensorPoller, Sensors
     from octoprint_enclosure.outputs import Outputs, Thermostat
@@ -45,14 +45,14 @@ class Frontend:
         automations: Automations,
         logger: logging.Logger,
     ) -> None:
-        """Set up the channel the frontend live updates are pushed through.
+        """Create the frontend handler.
 
         Args:
             plugin_manager (PluginManager): The OctoPrint plugin manager.
             plugin_identifier (str): The identifier the messages are sent under.
-            sensors (Sensors): The temperature sensors.
+            sensors (Sensors): The sensors.
             gpio_inputs (GpioInputs): The GPIO inputs.
-            sensor_poller (SensorPoller): The poller of the temperature sensors.
+            sensor_poller (SensorPoller): The poller of the sensors.
             outputs (Outputs): The outputs.
             automations (Automations): The automations.
             logger (logging.Logger): The logger to write to.
@@ -82,16 +82,16 @@ class Frontend:
         """Update the inputs."""
         readings = self._sensor_poller.get_readings()
         inputs = InputResponse.from_inputs(self._sensors, self._gpio_inputs, readings)
-        self._send_items("inputs", inputs)
+        self._send_settings_items("inputs", inputs)
 
     def update_outputs(self) -> None:
         """Update the outputs."""
         outputs = OutputResponse.from_outputs(self._outputs, self._thermostats)
-        self._send_items("outputs", outputs)
+        self._send_settings_items("outputs", outputs)
 
     def update_automations(self) -> None:
         """Update the automations."""
-        self._send_items("automations", AutomationResponse.from_automations(self._automations))
+        self._send_settings_items("automations", AutomationResponse.from_automations(self._automations))
 
     def show_message(self, message: str, message_type: Literal["success", "error"]) -> None:
         """Show a popup message."""
@@ -102,8 +102,9 @@ class Frontend:
         outcome = SensorTestOutcomeResponse.from_outcome(test_id, reading, error)
         self._send({"sensor_test": asdict(outcome)}, PluginPermission.SENSORS_TEST)
 
-    def _send_items(self, name: str, items: Iterable[ItemResponse]) -> None:
-        self._send({name: [asdict(item) for item in sorted(items, key=lambda item: item.id)]}, PluginPermission.STATUS)
+    def _send_settings_items(self, key: str, settings_items: Iterable[SettingsItemResponse]) -> None:
+        sorted_settings_items = sorted(settings_items, key=lambda settings_item: settings_item.id)
+        self._send({key: [asdict(settings_item) for settings_item in sorted_settings_items]}, PluginPermission.STATUS)
 
     def _send(self, data: dict, permission: PluginPermission) -> None:
         try:

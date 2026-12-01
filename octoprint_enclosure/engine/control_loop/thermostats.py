@@ -19,7 +19,7 @@ class Thermostats:
     """The thermostats, by the id of their output."""
 
     def __init__(self, outputs: Outputs, frontend: Frontend) -> None:
-        """Set up the thermostats.
+        """Create the thermostats.
 
         Args:
             outputs (Outputs): The outputs.
@@ -56,7 +56,7 @@ class Thermostats:
             index_id (int): The id of the output of the thermostat.
 
         Returns:
-            Thermostat | None: The thermostat, or None if the output is not a thermostat.
+            Thermostat | None: The thermostat, or None if no valid thermostat output has that id.
 
         """
         return self._thermostats.get(index_id)

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from octoprint_enclosure.automations import GpioEdgeEvent, OctoprintEvent
 
-from .decisions import Decisions
+from .deciders import Dispatcher
 from .messages import (
     ControlOutput,
     NewReading,
@@ -60,8 +60,8 @@ class ControlLoop:
     _thermostats: Thermostats
     """The thermostats."""
 
-    _decisions: Decisions
-    """The decisions the thread takes for each message."""
+    _dispatcher: Dispatcher
+    """Passes each message to the deciders."""
 
     _thread: threading.Thread
 
@@ -82,12 +82,12 @@ class ControlLoop:
         settings: Settings,
         logger: logging.Logger,
     ) -> None:
-        """Set up the loop, with its thread ready to start.
+        """Create the loop, with its thread ready to start.
 
         Args:
-            sensors (Sensors): The temperature sensors.
+            sensors (Sensors): The sensors.
             gpio_inputs (GpioInputs): The GPIO inputs.
-            sensor_poller (SensorPoller): The poller of the temperature sensors.
+            sensor_poller (SensorPoller): The poller of the sensors.
             outputs (Outputs): The outputs.
             actions (Actions): The actions.
             automations (Automations): The automations.
@@ -105,7 +105,7 @@ class ControlLoop:
 
         self._queue = queue.Queue()
         self._thermostats = Thermostats(outputs, frontend)
-        self._decisions = Decisions(
+        self._dispatcher = Dispatcher(
             sensors,
             gpio_inputs,
             sensor_poller,
@@ -184,7 +184,7 @@ class ControlLoop:
     def control_output(
         self,
         index_id: int,
-        state: OutputSetState,
+        set_state: OutputSetState,
         setpoint: Setpoint | None,
         *,
         origin: str,
@@ -195,7 +195,7 @@ class ControlLoop:
 
         Args:
             index_id (int): The id of the output.
-            state (OutputSetState): What to do with the output.
+            set_state (OutputSetState): What to do with the output.
             setpoint (Setpoint | None): The setpoint the output is turned on to, of the class of the output, or
                 None if it is turned off.
             origin (str): Who asks for it, e.g. "API", "ENC", etc.
@@ -205,7 +205,7 @@ class ControlLoop:
 
         """
         done = threading.Event() if wait else None
-        self._put(ControlOutput(index_id, state, setpoint, origin, resume_print_at_target, done))
+        self._put(ControlOutput(index_id, set_state, setpoint, origin, resume_print_at_target, done))
         if done is not None and not done.wait(WAIT_TIMEOUT_SECONDS):
             self._logger.warning("Output %s not controlled after %s s", index_id, WAIT_TIMEOUT_SECONDS)
 
@@ -251,7 +251,7 @@ class ControlLoop:
         while not isinstance(message, Stop):
             # Handle the message
             try:
-                self._decisions.handle(message)
+                self._dispatcher.handle(message)
             except Exception:
                 self._logger.exception("Error handling %s", message)
 

@@ -9,7 +9,7 @@ from octoprint_enclosure.permissions import PluginPermission
 
 from .base import BaseApi
 from .bodies import Body
-from .responses import ItemResponse, error_response, item_response, list_response
+from .responses import SettingsItemResponse, error_response, settings_item_response, settings_items_response
 from .routes import route
 
 if TYPE_CHECKING:
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class AutomationResponse(ItemResponse):
+class AutomationResponse(SettingsItemResponse):
     """An automation."""
 
     type: str = field(metadata={"enum": [automation_type.value for automation_type in AUTOMATIONS]})
@@ -60,9 +60,7 @@ class AutomationResponse(ItemResponse):
             list[AutomationResponse]: The automations, enabled or not.
 
         """
-        return [
-            cls.from_automation(automation) for automation in automations.get_all(Automation, include_disabled=True)
-        ]
+        return [cls.from_automation(automation) for automation in automations.get_all(Automation)]
 
 
 @dataclass(frozen=True)
@@ -86,7 +84,7 @@ class AutomationsApi(BaseApi):
     _settings: Settings
 
     def __init__(self, plugin_context: PluginContext) -> None:
-        """Set up the API.
+        """Create the API.
 
         Args:
             plugin_context (PluginContext): The plugin context.
@@ -99,24 +97,24 @@ class AutomationsApi(BaseApi):
 
     @route("GET", "/automations", permission=PluginPermission.STATUS, responses={200: [AutomationResponse]})
     def get_automations(self) -> Response:
-        """List the automations, ordered by id."""
-        return list_response(AutomationResponse.from_automations(self._automations))
+        """List the automations, enabled or not, ordered by id."""
+        return settings_items_response(AutomationResponse.from_automations(self._automations))
 
     @route(
         "GET",
         "/automations/<int:automation_id>",
         permission=PluginPermission.STATUS,
         responses={200: AutomationResponse},
-        errors={404: "No automation is set up with that id."},
+        errors={404: "No automation has that id."},
     )
     def get_automation(self, automation_id: int) -> Response:
         """Get an automation."""
         try:
             automation = self._automations.get(automation_id, Automation)
         except AutomationError:
-            return error_response(404, f"No automation is set up with id {automation_id}.")
+            return error_response(404, f"No automation has id {automation_id}.")
 
-        return item_response(AutomationResponse.from_automation(automation))
+        return settings_item_response(AutomationResponse.from_automation(automation))
 
     @route(
         "PATCH",
@@ -124,7 +122,7 @@ class AutomationsApi(BaseApi):
         permission=PluginPermission.AUTOMATIONS_ENABLE,
         body=AutomationBody,
         responses={200: AutomationResponse},
-        errors={404: "No automation is set up with that id."},
+        errors={404: "No automation has that id."},
     )
     def set_automation(self, automation_id: int, body: AutomationBody) -> Response:
         """Enable or disable an automation."""
@@ -134,7 +132,7 @@ class AutomationsApi(BaseApi):
             automation = None
 
         if automation is None or not self._settings.set_automation_enabled(automation_id, enabled=body.enabled):
-            return error_response(404, f"No automation is set up with id {automation_id}.")
+            return error_response(404, f"No automation has id {automation_id}.")
 
         self._control_loop.set_automation_enabled(automation_id, enabled=body.enabled, wait=True)
-        return item_response(AutomationResponse.from_automation(automation))
+        return settings_item_response(AutomationResponse.from_automation(automation))

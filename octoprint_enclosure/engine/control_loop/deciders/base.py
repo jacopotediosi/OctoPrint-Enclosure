@@ -10,8 +10,8 @@ if TYPE_CHECKING:
     from octoprint_enclosure.inputs import Reading
 
 
-class Decision(ABC):
-    """A kind of decision of the control loop."""
+class Decider(ABC):
+    """Takes one kind of decision of the control loop."""
 
     @abstractmethod
     def decide(self, readings: Mapping[int, Reading], conditions_state: ConditionsState) -> None:
@@ -27,11 +27,11 @@ class Decision(ABC):
         """
 
     @abstractmethod
-    def react(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
-        """React to an automation event.
+    def handle_automation_event(self, event: AutomationEvent, conditions_state: ConditionsState) -> None:
+        """Handle an automation event.
 
         Args:
-            event (AutomationEvent): The automation event to react to.
+            event (AutomationEvent): The automation event to handle.
             conditions_state (ConditionsState): The current state of the things that the automation conditions check.
 
         """

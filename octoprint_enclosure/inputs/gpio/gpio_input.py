@@ -27,7 +27,7 @@ class GpioConfig(InputConfig):
 
     input_pull_resistor: PullResistor = config_field(
         default=PullResistor.UP,
-        label=N_("Input Pull Resistor"),
+        label=N_("Pull Resistor"),
         help_text=N_(
             "Choose Input Pullup if your button or sensor connects the pin to ground, or Input Pulldown if it connects "
             "it to 3.3V.",
@@ -58,7 +58,7 @@ class GpioInput:
     """Held by every access to whether the pin couldn't be read the last time."""
 
     def __init__(self, config: GpioConfig, gpio: GpioBackend, logger: logging.Logger) -> None:
-        """Set up the input.
+        """Create the input.
 
         Args:
             config (GpioConfig): The configuration of the input.
@@ -72,7 +72,7 @@ class GpioInput:
         self._unreadable = False
         self._unreadable_lock = threading.Lock()
 
-    def setup_pin(self) -> None:
+    def setup(self) -> None:
         """Set up the pin of the input.
 
         Raises:

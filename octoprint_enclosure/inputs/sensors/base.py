@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Reading:
-    """A reading of a temperature sensor."""
+    """A reading of a sensor."""
 
     temperature: float | None = None
     """The temperature, in Celsius."""
@@ -32,12 +32,12 @@ class Reading:
     humidity: float | None = None
     """The relative humidity, in percent."""
 
-    airquality: float | None = None
+    air_quality: float | None = None
     """The air quality index."""
 
     def __post_init__(self) -> None:
         """Round the values to one decimal."""
-        for name in ("temperature", "humidity", "airquality"):
+        for name in ("temperature", "humidity", "air_quality"):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, round(float(value), 1))
@@ -52,7 +52,7 @@ class SensorInputError(Exception):
 
 
 class SensorType(LabeledEnum):
-    """The type of a temperature sensor."""
+    """The type of a sensor."""
 
     AHT10 = LabeledValue(value="aht10", label="AHT10")
     AM2302 = LabeledValue(value="2302", label="AM2302")
@@ -66,23 +66,23 @@ class SensorType(LabeledEnum):
     MAX31855 = LabeledValue(value="max31855", label="MAX31855")
     MCP9808 = LabeledValue(value="mcp9808", label="MCP9808")
     RPI_CPU = LabeledValue(value="rpi", label=N_("Raspberry Pi CPU"))
-    RAW_I2C_HUMIDITY = LabeledValue(value="hum_raw_i2c", label=N_("Raw I2C Humidity"))
-    RAW_I2C_TEMPERATURE = LabeledValue(value="temp_raw_i2c", label=N_("Raw I2C Temperature"))
+    RAW_I2C_HUMIDITY = LabeledValue(value="hum_raw_i2c", label=N_("Raw I2C (humidity first)"))
+    RAW_I2C_TEMPERATURE = LabeledValue(value="temp_raw_i2c", label=N_("Raw I2C (temperature first)"))
     SI7021 = LabeledValue(value="si7021", label="SI7021")
     TMP102 = LabeledValue(value="tmp102", label="TMP102")
 
 
 @dataclass(frozen=True)
 class SensorInputConfig(InputConfig):
-    """The configuration shared by all the inputs with a temperature sensor."""
+    """The configuration shared by all the sensor inputs."""
 
-    type_field_name = "temp_sensor_type"
+    variant_field_name = "temp_sensor_type"
 
     temp_sensor_type: SensorType = config_field(label=N_("Sensor Type"), in_summary=True)
     """The type of the sensor."""
 
-    temp_sensor_navbar: bool = config_field(default=True, label=N_("Show temperature in navbar"), compare=False)
-    """Whether the temperature is shown in the navbar."""
+    temp_sensor_navbar: bool = config_field(default=True, label=N_("Show in navbar"), compare=False)
+    """Whether the sensor input is shown in the navbar."""
 
     show_graph_temp: bool = config_field(
         default=False,
@@ -111,7 +111,7 @@ _ConfigT = TypeVar("_ConfigT", bound=SensorInputConfig)
 
 
 class Sensor(ABC, Generic[_ConfigT]):
-    """A temperature sensor, generic over the type of its configuration."""
+    """A sensor, generic over the type of its configuration."""
 
     config_class: type[_ConfigT]
     """The dataclass of the configuration, whose fields are named like the keys of the settings of the input."""
@@ -131,7 +131,7 @@ class Sensor(ABC, Generic[_ConfigT]):
     _logger: logging.Logger
 
     def __init__(self, config: _ConfigT, gpio: GpioBackend, logger: logging.Logger) -> None:
-        """Set up the sensor.
+        """Create the sensor.
 
         Args:
             config (_ConfigT): The configuration of the sensor.
@@ -144,8 +144,8 @@ class Sensor(ABC, Generic[_ConfigT]):
         self._logger = logger
 
     @property
-    def gpio_pins(self) -> frozenset[int]:
-        """The GPIO pins the sensor sets up."""
+    def claimed_pins(self) -> frozenset[int]:
+        """The GPIO pins the sensor sets up and releases."""
         return frozenset()
 
     def setup(self) -> None:
@@ -187,7 +187,7 @@ class PinSensorConfig(SensorInputConfig):
 
     input_pull_resistor: PullResistor = config_field(
         default=PullResistor.UP,
-        label=N_("Input Pull Resistor"),
+        label=N_("Pull Resistor"),
         help_text=N_(
             "A sensor on a board usually has the resistor it needs already: choose None. A bare sensor needs one: "
             "choose Input Pullup, or add a 4.7K to 10K resistor between its data pin and 3.3V. If in doubt, Input "
@@ -206,7 +206,7 @@ class PinSensor(Sensor[_PinConfigT]):
 
     @property
     @override
-    def gpio_pins(self) -> frozenset[int]:
+    def claimed_pins(self) -> frozenset[int]:
         if self.config.input_pull_resistor is PullResistor.OFF:
             return frozenset()
         return frozenset({self.config.gpio_pin})
@@ -237,14 +237,14 @@ class PinSensor(Sensor[_PinConfigT]):
 class I2cSensorConfig(SensorInputConfig):
     """The configuration shared by the sensors on the I2C bus."""
 
-    type_help = N_(
+    help_text = N_(
         "The sensor connects to the I2C bus: SDA to GPIO 2 (SDA), SCL to GPIO 3 (SCL). I2C needs to be enabled: run "
         "<code>sudo raspi-config</code> and enable I2C in the interface options.",
     )
 
     temp_sensor_i2cbus: int = config_field(
         default=1,
-        label=N_("i2c Bus"),
+        label=N_("I2C Bus"),
         help_text=N_(
             "1 is the bus of GPIO 2 and 3. For a sensor on another bus, for example one made on other pins with "
             "<code>dtoverlay=i2c-gpio</code>, use its number: <code>i2cdetect -l</code> lists the buses.",
@@ -254,7 +254,7 @@ class I2cSensorConfig(SensorInputConfig):
     """The number of the I2C bus."""
 
     temp_sensor_address: HexInt = config_field(
-        label=N_("Sensor Address"),
+        label=N_("I2C Address"),
         help_text=N_(
             "Address of the sensor, in hexadecimal. Find it by running <code>i2cdetect -y 1</code> (from the "
             "<code>i2c-tools</code> package) on your Raspberry Pi.",

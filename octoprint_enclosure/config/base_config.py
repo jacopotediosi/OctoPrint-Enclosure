@@ -54,7 +54,7 @@ def config_field(
             must have one of the values listed for it. None if the field is always used.
         widget (str): The widget of the field, e.g. "temperature", "textarea", etc. Empty for the default one of the
             type of the field.
-        in_summary (bool): Whether the value of the field is part of the summary of the config item, e.g. its type.
+        in_summary (bool): Whether the value of the field is part of the summary of the settings item, e.g. its type.
         compare (bool): Whether the field counts when two configurations are compared.
 
     Returns:
@@ -91,11 +91,11 @@ def config_field(
 class BaseConfig:
     """A configuration read from settings: each field reads the key with its name."""
 
-    type_help: ClassVar[str] = ""
-    """The help text of the type (can also contain HTML)."""
+    help_text: ClassVar[str] = ""
+    """The help text of the configuration (can contain HTML)."""
 
-    type_field_name: ClassVar[str] = ""
-    """The name of the field with the type, e.g. the type of an output. Empty if no field has a type."""
+    variant_field_name: ClassVar[str] = ""
+    """The name of the field that chooses among the variants, e.g. the type of an output. Empty if no field does."""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Check how the fields of the configuration are declared.
@@ -127,7 +127,7 @@ class BaseConfig:
                 - "visible_if" (Mapping[str, Sequence[Any]] | None): When the field is used: each field it names must
                   have one of the values listed for it. None if not declared.
                 - "widget" (str): The widget, empty if not declared.
-                - "in_summary" (bool): Whether the value is part of the summary of the config item.
+                - "in_summary" (bool): Whether the value is part of the summary of the settings item.
 
         """
         type_hints = get_type_hints(cls)
