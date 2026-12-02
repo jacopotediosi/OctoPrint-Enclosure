@@ -179,7 +179,7 @@
         </div>
         <span data-bind="visible: output_type() == 'temp_hum_control' && temp_ctr_type() == 'heater' && !$root.isTurnedOffAtPrintEnd(index_id())">
             <span class="label label-important">{{ _("Warning:") }}</span>
-            <span>{{ _("Nothing turns this <b>heater</b> off when the print ends: add an automation on PrintDone that turns it off, for safety.") }}</span>
+            <span>{{ _("For safety, add an automation that turns this <b>heater</b> off on PrintDone and PrintFailed.") }}</span>
         </span>
     </div>
 </div>

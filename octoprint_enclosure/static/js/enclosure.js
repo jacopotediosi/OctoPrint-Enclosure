@@ -808,13 +808,15 @@ $(function () {
     }
 
     self.isTurnedOffAtPrintEnd = function (outputId) {
-      return self.automations().some(function (automation) {
-        return automation.automation_type() === 'rule' && automation.enabled() && automation.trigger_type() === 'octoprint_event' &&
-          automation.octoprint_events().indexOf('PrintDone') >= 0 &&
-          automation.reactions().some(function (reaction) {
-            return reaction.reaction_type() === 'output_control' && self.isSameId(reaction.controlled_io(), outputId) &&
-              reaction.controlled_io_set_state() === 'off'
-          })
+      return ['PrintDone', 'PrintFailed'].every(function (eventName) {
+        return self.automations().some(function (automation) {
+          return automation.automation_type() === 'rule' && automation.enabled() && automation.trigger_type() === 'octoprint_event' &&
+            automation.octoprint_events().indexOf(eventName) >= 0 &&
+            automation.reactions().some(function (reaction) {
+              return reaction.reaction_type() === 'output_control' && self.isSameId(reaction.controlled_io(), outputId) &&
+                reaction.controlled_io_set_state() === 'off'
+            })
+        })
       })
     }
 
