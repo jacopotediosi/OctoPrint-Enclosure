@@ -942,14 +942,13 @@ $(function () {
         self.registerSettingsFields(forms[listName])
       })
 
-      // Add the keys missing from the settings items, now and every time a settings list changes
+      // Add the keys missing from the settings items and load them, now and every time a settings list changes
       self.addMissingKeysToSettings()
+      self.loadSettingsItems()
       Object.keys(self.settingsKeys).forEach(function (listName) {
         self.pluginSettings()[listName].subscribe(self.addMissingKeysToSettings)
+        self.pluginSettings()[listName].subscribe(self.loadSettingsItems)
       })
-
-      // Load the settings items
-      self.loadSettingsItems()
 
       // Mask or unmask a secret field when its reveal button is clicked
       $('#settings_plugin_enclosure').on('click', 'button[data-toggle="reveal"]', function () {
@@ -963,7 +962,6 @@ $(function () {
     }
 
     self.onSettingsBeforeSave = function () {
-      self.loadSettingsItems()
       self.reportInvalidSettingsItems()
     }
 
