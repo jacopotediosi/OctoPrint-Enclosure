@@ -278,7 +278,13 @@ class Dispatcher:
         previous_state = replace(self._conditions_state)
         if event.name == Events.PRINT_STARTED:
             self._conditions_state.print_job_running = True
-        elif event.name in (Events.PRINT_DONE, Events.PRINT_CANCELLED, Events.PRINT_FAILED):
+        elif event.name in (
+            Events.PRINT_DONE,
+            Events.PRINT_CANCELLED,
+            Events.PRINT_FAILED,
+            Events.DISCONNECTED,
+            Events.ERROR,
+        ):
             self._conditions_state.print_job_running = False
 
         # Decide again if the state changed

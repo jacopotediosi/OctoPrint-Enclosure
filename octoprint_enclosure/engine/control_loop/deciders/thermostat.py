@@ -123,6 +123,8 @@ class ThermostatDecider(Decider):
                 Events.PRINT_DONE,
                 Events.PRINT_CANCELLED,
                 Events.PRINT_FAILED,
+                Events.DISCONNECTED,
+                Events.ERROR,
             ):
                 self._awaited_thermostat_ids.clear()
 
