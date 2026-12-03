@@ -45,7 +45,6 @@ repos:
         language: python
         additional_dependencies:
         - bme680
-        - gpiozero
         - OctoPrint>=2.0.0
         - RPi.bme280
         - smbus2

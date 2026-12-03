@@ -65,6 +65,7 @@ def migrate(plugin_settings: PluginSettings, logger: logging.Logger) -> None:
     _convert_board_pins_to_bcm(rpi_inputs, rpi_outputs, plugin_settings)
     _swap_i2c_data_of_active_low_outputs(rpi_outputs)
     _convert_i2c_numbers_to_hexadecimal(rpi_inputs, rpi_outputs)
+    _rename_sensor_types(rpi_inputs)
     _replace_empty_values_with_defaults(rpi_inputs, rpi_outputs, actions, automations)
 
     plugin_settings.set(["rpi_inputs"], rpi_inputs)
@@ -862,6 +863,19 @@ def _convert_i2c_numbers_to_hexadecimal(rpi_inputs: list[dict], rpi_outputs: lis
                 except (TypeError, ValueError, OverflowError):
                     continue
                 settings_item[key] = f"{number:x}"
+
+
+def _rename_sensor_types(rpi_inputs: list[dict]) -> None:
+    """Rename the sensor types whose value changed in version 11.
+
+    - "rpi" becomes "cpu": the sensor read the temperature of the CPU of the Raspberry Pi only, and from version 11 it
+      reads the CPU of Linux devices in general.
+    """
+    new_sensor_types = {"rpi": "cpu"}
+    for rpi_input in rpi_inputs:
+        sensor_type = rpi_input.get("temp_sensor_type")
+        if isinstance(sensor_type, str) and sensor_type in new_sensor_types:
+            rpi_input["temp_sensor_type"] = new_sensor_types[sensor_type]
 
 
 def _replace_empty_values_with_defaults(

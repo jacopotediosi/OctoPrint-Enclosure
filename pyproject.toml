@@ -17,7 +17,7 @@ dependencies = [
     "Adafruit-Blinka",  # for microcontroller.Pin used by DHT sensors
     "adafruit-circuitpython-dht>=3.5.0",  # min is 3.5.0 for adafruit_dht.exit()
     "bme680>=1.1.0",  # versions before 1.1.0 are broken
-    "gpiozero>=1.5.0,!=2.0",  # for gpiozero.CPUTemperature; versions before 1.5.0 and 2.0 are broken
+    "psutil>=5.1.0",  # min is 5.1.0 for psutil.sensors_temperatures()
     "requests>=2.4.0",  # min is 2.4.0 for the (connect, read) timeout tuple
     "RPi.bme280>=0.2.0",  # min is 0.2.0 for the compensation_params in sample() signature
     "RPi.GPIO>=0.5.11",  # min is 0.5.11 for GPIO.getmode()

@@ -164,8 +164,8 @@ class SensorTestBody(Body):
                 "ds18b20_serial": "28-0123456789ab",
             },
         },
-        "Test the CPU sensor of the Raspberry Pi": {
-            "settings": {**_SENSOR_INPUT_COMMON_SETTINGS_EXAMPLE, "temp_sensor_type": SensorType.RPI_CPU.value},
+        "Test the CPU sensor": {
+            "settings": {**_SENSOR_INPUT_COMMON_SETTINGS_EXAMPLE, "temp_sensor_type": SensorType.CPU.value},
         },
     }
 

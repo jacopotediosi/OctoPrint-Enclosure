@@ -212,8 +212,8 @@
                     }
                   }
                 },
-                "test_the_cpu_sensor_of_the_raspberry_pi": {
-                  "summary": "Test the CPU sensor of the Raspberry Pi",
+                "test_the_cpu_sensor": {
+                  "summary": "Test the CPU sensor",
                   "value": {
                     "settings": {
                       "index_id": 1,
@@ -222,7 +222,7 @@
                       "temp_sensor_navbar": true,
                       "show_graph_temp": false,
                       "show_graph_humidity": false,
-                      "temp_sensor_type": "rpi"
+                      "temp_sensor_type": "cpu"
                     }
                   }
                 }
@@ -1077,13 +1077,13 @@
                   "am2320",
                   "bme280",
                   "bme680",
+                  "cpu",
                   "11",
                   "20",
                   "22",
                   "18b20",
                   "max31855",
                   "mcp9808",
-                  "rpi",
                   "hum_raw_i2c",
                   "temp_raw_i2c",
                   "si7021",
