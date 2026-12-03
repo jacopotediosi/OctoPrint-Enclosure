@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, ClassVar
 
 from flask import jsonify, make_response
+from octoprint.access.permissions import Permissions
 
 from octoprint_enclosure.engine import SensorTestRefusedError
 from octoprint_enclosure.inputs import GpioInputError, InputType, PullResistor, Reading, SensorInputError
@@ -161,7 +162,7 @@ class SensorTestBody(Body):
                 "temp_sensor_type": SensorType.DS18B20.value,
                 "gpio_pin": 4,
                 "input_pull_resistor": PullResistor.OFF.value,
-                "ds18b20_serial": "28-0123456789ab",
+                "one_wire_serial": "28-0123456789ab",
             },
         },
         "Test the CPU sensor": {
@@ -299,7 +300,7 @@ class InputsApi(BaseApi):
     @route(
         "POST",
         "/inputs/sensor-test",
-        permission=PluginPermission.SENSORS_TEST,
+        permission=Permissions.SETTINGS,
         body=SensorTestBody,
         responses={202: SensorTestResponse},
         errors={

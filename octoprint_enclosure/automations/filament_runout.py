@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from typing_extensions import override
 
@@ -31,10 +31,11 @@ class FilamentRunoutConfig(AutomationConfig, GpioInputTriggerConfig):
     """The configuration of an automation that runs an action when a sensor detects the end of the filament."""
 
     help_text = N_(
-        '<span class="label label-info">Info:</span> Runs the selected action when the sensor detects the end of the '
+        "Runs the selected action when the sensor detects the end of the "
         "filament during a print, for example a G-code action that changes the filament or a printer action that "
-        "pauses the print.",
+        "pauses the print. It runs again only after the filament has been in place for %(seconds)s seconds.",
     )
+    help_text_values: ClassVar[dict] = {"seconds": MIN_PRESENCE_SECONDS}
 
     action: ActionId = config_field(
         label=N_("Action"),

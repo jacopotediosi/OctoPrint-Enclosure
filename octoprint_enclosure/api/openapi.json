@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OctoPrint-Enclosure API",
-    "description": "The API is located at `<OctoPrint URL>/plugin/enclosure`.\n\nA failed request answers with an error status code and the body `{\"errors\": [string]}`, with one message for each problem found.\n\n## Permissions\n\nEach endpoint needs a permission of the plugin. OctoPrint gives the permissions to groups and users (OctoPrint Settings > Access Control), and a request has the permissions of its user, e.g. the user of its API key.\n\n| Permission | Key | Description | Default groups |\n|---|---|---|---|\n| Status | `PLUGIN_ENCLOSURE_STATUS` | Allows to see inputs, outputs, actions and automations, with their state. | `admins`, `users`, `readonly` |\n| Control outputs | `PLUGIN_ENCLOSURE_OUTPUTS_CONTROL` | Allows to turn outputs on and off, and to set their duty cycle, color or target. Includes the \"Status\" permission. | `admins`, `users` |\n| Run actions | `PLUGIN_ENCLOSURE_ACTIONS_RUN` | Allows to run actions, e.g. G-code or shell scripts. Includes the \"Status\" permission. | `admins`, `users` |\n| Enable and disable automations | `PLUGIN_ENCLOSURE_AUTOMATIONS_ENABLE` | Allows to enable and disable automations. Includes the \"Status\" permission. | `admins`, `users` |\n| Test sensors | `PLUGIN_ENCLOSURE_SENSORS_TEST` | Allows to try the settings of a sensor before saving them, by reading it once. Includes the \"Status\" permission. | `admins` |\n\n## Push messages\n\nThe plugin also sends its state over the OctoPrint push websocket, as plugin messages of the plugin `enclosure`, to the users with the Status permission. A message has one of these attributes:\n\n- `inputs`: the same list as `GET /inputs`\n- `outputs`: the same list as `GET /outputs`\n- `automations`: the same list as `GET /automations`\n- `sensor_test`: the outcome of a test started with `POST /inputs/sensor-test`, as a `SensorTestOutcomeResponse`, sent only to the users with the Test sensors permission",
+    "description": "The API is located at `<OctoPrint URL>/plugin/enclosure`.\n\nA failed request answers with an error status code and the body `{\"errors\": [string]}`, with one message for each problem found.\n\n## Permissions\n\nEach endpoint needs a permission of the plugin, listed below, or one of OctoPrint where it says so. OctoPrint gives the permissions to groups and users (OctoPrint Settings > Access Control), and a request has the permissions of its user, e.g. the user of its API key.\n\n| Plugin permission | Key | Description | Default groups |\n|---|---|---|---|\n| Status | `PLUGIN_ENCLOSURE_STATUS` | Allows to see inputs, outputs, actions and automations, with their state. | `admins`, `users`, `readonly` |\n| Control outputs | `PLUGIN_ENCLOSURE_OUTPUTS_CONTROL` | Allows to turn outputs on and off, and to set their duty cycle, color or target. Includes the \"Status\" permission. | `admins`, `users` |\n| Run actions | `PLUGIN_ENCLOSURE_ACTIONS_RUN` | Allows to run actions, e.g. G-code or shell scripts. Includes the \"Status\" permission. | `admins`, `users` |\n| Enable and disable automations | `PLUGIN_ENCLOSURE_AUTOMATIONS_ENABLE` | Allows to enable and disable automations. Includes the \"Status\" permission. | `admins`, `users` |\n\n## Push messages\n\nThe plugin also sends its state over the OctoPrint push websocket, as plugin messages of the plugin `enclosure`, to the users with the Status permission. A message has one of these attributes:\n\n- `inputs`: the same list as `GET /inputs`\n- `outputs`: the same list as `GET /outputs`\n- `automations`: the same list as `GET /automations`\n- `unmet_requirements`: the same list as `GET /requirements/unmet`, after each save of the settings\n- `sensor_test`: the outcome of a test started with `POST /inputs/sensor-test`, as a `SensorTestOutcomeResponse`, sent only to the users with the Settings permission of OctoPrint",
     "version": "4.13.2"
   },
   "servers": [
@@ -32,6 +32,10 @@
     {
       "name": "Automations",
       "description": "The HTTP API of the automations."
+    },
+    {
+      "name": "Requirements",
+      "description": "The HTTP API of the requirements: what the system must provide for the settings items to work."
     },
     {
       "name": "Documentation",
@@ -146,12 +150,12 @@
           "Inputs"
         ],
         "summary": "Test the sensor of an input.",
-        "description": "The sensor is read once, in the background, with the settings received in the request body.\nThe outcome arrives as the push message `sensor_test`, with the id of the test. One test runs at a time.\n\nNeeds the \"Test sensors\" permission.",
+        "description": "The sensor is read once, in the background, with the settings received in the request body.\nThe outcome arrives as the push message `sensor_test`, with the id of the test. One test runs at a time.\n\nNeeds the \"Settings Admin\" OctoPrint permission.",
         "operationId": "test_sensor",
         "security": [
           {
             "apiKey": [
-              "PLUGIN_ENCLOSURE_SENSORS_TEST"
+              "SETTINGS"
             ]
           }
         ],
@@ -208,7 +212,7 @@
                       "temp_sensor_type": "18b20",
                       "gpio_pin": 4,
                       "input_pull_resistor": "none",
-                      "ds18b20_serial": "28-0123456789ab"
+                      "one_wire_serial": "28-0123456789ab"
                     }
                   }
                 },
@@ -895,6 +899,152 @@
         }
       }
     },
+    "/requirements/unmet": {
+      "get": {
+        "tags": [
+          "Requirements"
+        ],
+        "summary": "List the saved settings items with requirements that the system doesn't meet.",
+        "description": "The requirements themselves, with what to do, come from `POST /requirements/check`.\n\nNeeds the \"Status\" permission.",
+        "operationId": "get_unmet_requirements",
+        "security": [
+          {
+            "apiKey": [
+              "PLUGIN_ENCLOSURE_STATUS"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A JSON list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettingsItemIdResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The user doesn't have the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/requirements/check": {
+      "post": {
+        "tags": [
+          "Requirements"
+        ],
+        "summary": "Check the requirements of some settings items and list the unmet ones.",
+        "description": "Needs the \"Settings Admin\" OctoPrint permission.",
+        "operationId": "check_requirements",
+        "security": [
+          {
+            "apiKey": [
+              "SETTINGS"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequirementsCheckBody"
+              },
+              "examples": {
+                "check_an_input_with_a_bme280_sensor_on_the_i2c_bus_1": {
+                  "summary": "Check an input with a BME280 sensor on the I2C bus 1",
+                  "value": {
+                    "settings_lists": {
+                      "rpi_inputs": [
+                        {
+                          "index_id": 1,
+                          "label": "Enclosure",
+                          "input_type": "temperature_sensor",
+                          "temp_sensor_type": "bme280",
+                          "temp_sensor_navbar": true,
+                          "show_graph_temp": false,
+                          "show_graph_humidity": false,
+                          "temp_sensor_i2cbus": 1,
+                          "temp_sensor_address": "0x76"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A JSON list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnmetRequirementResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The user doesn't have the permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type is not application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is not a JSON object, or its attributes are unknown, missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/openapi.json": {
       "get": {
         "tags": [
@@ -1431,6 +1581,100 @@
           "enabled"
         ],
         "additionalProperties": false
+      },
+      "SettingsItemIdResponse": {
+        "type": "object",
+        "description": "A settings item, by its settings list and its id.",
+        "properties": {
+          "settings_list": {
+            "type": "string",
+            "enum": [
+              "rpi_inputs",
+              "rpi_outputs",
+              "actions",
+              "automations"
+            ],
+            "description": "The settings list of the settings item."
+          },
+          "id": {
+            "type": "integer",
+            "description": "The id of the settings item."
+          }
+        },
+        "required": [
+          "settings_list",
+          "id"
+        ]
+      },
+      "RequirementsCheckBody": {
+        "type": "object",
+        "description": "The settings items whose requirements to check.",
+        "properties": {
+          "settings_lists": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "description": "The settings items to check, by settings list: for each settings list, settings items of `plugins.enclosure.<settings list>` in the OctoPrint settings (`GET /api/settings`)."
+          }
+        },
+        "required": [
+          "settings_lists"
+        ],
+        "additionalProperties": false
+      },
+      "UnmetRequirementResponse": {
+        "type": "object",
+        "description": "A requirement of a settings item that the system doesn't meet, with what to do to meet it.",
+        "properties": {
+          "settings_list": {
+            "type": "string",
+            "enum": [
+              "rpi_inputs",
+              "rpi_outputs",
+              "actions",
+              "automations"
+            ],
+            "description": "The settings list of the settings item."
+          },
+          "id": {
+            "type": "integer",
+            "description": "The id of the settings item."
+          },
+          "type_field": {
+            "type": "string",
+            "examples": [
+              "temp_sensor_type"
+            ],
+            "description": "The field of the settings item that chose the type with the requirement."
+          },
+          "message_template": {
+            "type": "string",
+            "examples": [
+              "The I2C bus %(bus)s doesn't exist: add the overlay that makes it to <code>config.txt</code>, e.g. <code>dtoverlay=i2c-gpio,bus=%(bus)s</code>, and reboot."
+            ],
+            "description": "Why the requirement is not met and what to do, in HTML. Can contain `%(name)s` placeholders for translation purposes."
+          },
+          "message_values": {
+            "type": "object",
+            "examples": [
+              {
+                "bus": 3
+              }
+            ],
+            "description": "The values of the placeholders of the message template, by name."
+          }
+        },
+        "required": [
+          "settings_list",
+          "id",
+          "type_field",
+          "message_template",
+          "message_values"
+        ]
       },
       "SensorTestOutcomeResponse": {
         "type": "object",

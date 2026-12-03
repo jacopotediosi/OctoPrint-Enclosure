@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing_extensions import override
 
 from octoprint_enclosure.config import config_field
+from octoprint_enclosure.requirements import GpioMemoryRequirement
 from octoprint_enclosure.utils import N_
 
 from .color import ColorOutput
@@ -26,10 +27,22 @@ FRAME_BITS = 32
 class LedstripConfig(OutputConfig):
     """The configuration of an Open-Smart RGB LED strip."""
 
-    ledstrip_gpio_clk: int = config_field(label=N_("CLK GPIO"), help_text=N_("GPIO of the clock line."), min_value=0)
+    help_text = N_("Power VCC of the driver from 5V, and the 12V RGB strip from a 12V supply on its +12V terminal.")
+
+    requirements = (GpioMemoryRequirement(),)
+
+    ledstrip_gpio_clk: int = config_field(
+        label=N_("CLK GPIO"),
+        help_text=N_("GPIO of the clock line (the GPIO number, not the physical pin)."),
+        min_value=0,
+    )
     """The GPIO pin of the clock signal (CLK)."""
 
-    ledstrip_gpio_dat: int = config_field(label=N_("DAT GPIO"), help_text=N_("GPIO of the data line."), min_value=0)
+    ledstrip_gpio_dat: int = config_field(
+        label=N_("DAT GPIO"),
+        help_text=N_("GPIO of the data line (the GPIO number, not the physical pin)."),
+        min_value=0,
+    )
     """The GPIO pin of the data signal (DAT)."""
 
 

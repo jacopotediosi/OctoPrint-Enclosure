@@ -13,7 +13,7 @@ from typing_extensions import override
 from .actions import Actions
 from .api import Api
 from .automations import Automations
-from .engine import ControlLoop, OutputExecutor, Scheduler, SensorTester
+from .engine import ControlLoop, OutputExecutor, RequirementChecker, Scheduler, SensorTester
 from .frontend import SENSOR_TYPES_BY_MEASUREMENT_TYPE, TEMPERATURE_UNITS, Frontend, SettingsForms
 from .gcode_commands import EncDevHandler, EncHandler
 from .hardware import dummy_gpio, dummy_i2c, gpio
@@ -76,6 +76,7 @@ class EnclosurePlugin(
     _scheduler: Scheduler
     _output_executor: OutputExecutor
     _sensor_tester: SensorTester
+    _requirement_checker: RequirementChecker
     _enc_handler: EncHandler
     _encdev_handler: EncDevHandler
     _notifications: Notifications
@@ -177,6 +178,9 @@ class EnclosurePlugin(
             self._logger,
         )
 
+        # Init the requirement checker
+        self._requirement_checker = RequirementChecker(self._logger)
+
         # Init the plugin context
         self._plugin_context = PluginContext(
             identifier=self._identifier,
@@ -198,6 +202,7 @@ class EnclosurePlugin(
             sensor_poller=self._sensor_poller,
             control_loop=self._control_loop,
             sensor_tester=self._sensor_tester,
+            requirement_checker=self._requirement_checker,
             notifications=self._notifications,
             mqtt=self._mqtt,
         )
@@ -517,6 +522,11 @@ class EnclosurePlugin(
             self._control_loop.evaluate_gpio_input_edge,
         )
         self._sensors.setup_pins()
+
+        # Check unmet requirements in saved settings items
+        self._frontend.update_unmet_requirements(
+            self._requirement_checker.check_saved_settings_items(self._enclosure_settings),
+        )
 
         self._logger.info(
             "Settings applied: %s inputs, %s outputs, %s actions, %s automations",

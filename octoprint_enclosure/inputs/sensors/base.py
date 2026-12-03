@@ -8,6 +8,11 @@ from typing_extensions import override
 
 from octoprint_enclosure.config import HexInt, config_field
 from octoprint_enclosure.inputs.config import InputConfig, PullResistor
+from octoprint_enclosure.requirements import (
+    GpioMemoryRequirement,
+    I2cBusRequirement,
+    OneWireRequirement,
+)
 from octoprint_enclosure.utils import N_, LabeledEnum, LabeledValue
 
 if TYPE_CHECKING:
@@ -86,9 +91,9 @@ class SensorInputConfig(InputConfig):
 
     show_graph_temp: bool = config_field(
         default=False,
-        label=N_("Show temperature in graph"),
+        label=N_("Show temperature in OctoPrint graph"),
         help_text=N_(
-            "Shows the temperature in the OctoPrint temperature graph. Requires a graph plugin like "
+            "Requires a graph plugin like "
             '<a href="https://github.com/jneilliii/OctoPrint-PlotlyTempGraph" target="_blank">PlotlyTempGraph</a>.',
         ),
         compare=False,
@@ -97,9 +102,9 @@ class SensorInputConfig(InputConfig):
 
     show_graph_humidity: bool = config_field(
         default=False,
-        label=N_("Show humidity in graph"),
+        label=N_("Show humidity in OctoPrint graph"),
         help_text=N_(
-            "Shows the humidity in the OctoPrint temperature graph. Requires a graph plugin like "
+            "Requires a graph plugin like "
             '<a href="https://github.com/jneilliii/OctoPrint-PlotlyTempGraph" target="_blank">PlotlyTempGraph</a>.',
         ),
         compare=False,
@@ -178,9 +183,11 @@ class Sensor(ABC, Generic[_ConfigT]):
 class PinSensorConfig(SensorInputConfig):
     """The configuration shared by the sensors with a data line on a GPIO pin."""
 
+    requirements = (GpioMemoryRequirement(),)
+
     gpio_pin: int = config_field(
         label=N_("GPIO"),
-        help_text=N_("GPIO the data line of the sensor is connected to."),
+        help_text=N_("GPIO the data line of the sensor is connected to (the GPIO number, not the physical pin)."),
         min_value=0,
     )
     """The GPIO pin of the data line."""
@@ -229,6 +236,52 @@ class PinSensor(Sensor[_PinConfigT]):
 
 
 ##########
+### Sensors on the 1-Wire bus
+##########
+
+
+@dataclass(frozen=True)
+class OneWireSensorConfig(PinSensorConfig):
+    """The configuration shared by the sensors on the 1-Wire bus."""
+
+    requirements = (
+        *PinSensorConfig.requirements,
+        OneWireRequirement(get_gpio=lambda config: config.gpio_pin),
+    )
+
+    gpio_pin: int = config_field(
+        label=N_("GPIO"),
+        help_text=N_(
+            "GPIO the data line is connected to (the GPIO number, not the physical pin), usually 4 unless you changed "
+            "the 1-Wire overlay.",
+        ),
+        min_value=0,
+    )
+    """The GPIO pin of the data line."""
+
+    input_pull_resistor: PullResistor = config_field(
+        default=PullResistor.OFF,
+        label=N_("Pull Resistor"),
+        help_text=N_(
+            "Choose None. 1-Wire needs a 4.7K resistor between the data line and 3.3V, and the internal pull-up is too "
+            "weak to replace it: use a module that has it, or add it.",
+        ),
+        choices=[PullResistor.OFF, PullResistor.UP],
+    )
+    """The internal pull resistor of the data line."""
+
+    one_wire_serial: str = config_field(
+        optional=True,
+        label=N_("Serial Number"),
+        help_text=N_(
+            "Serial number of the sensor, needed when there is more than one. Find it by running "
+            "<code>ls /sys/bus/w1/devices</code> on your Raspberry Pi: it looks like <code>xx-xxxxxxxxxxxx</code>.",
+        ),
+    )
+    """The serial number of the sensor."""
+
+
+##########
 ### Sensors on the I2C bus
 ##########
 
@@ -237,17 +290,21 @@ class PinSensor(Sensor[_PinConfigT]):
 class I2cSensorConfig(SensorInputConfig):
     """The configuration shared by the sensors on the I2C bus."""
 
-    help_text = N_(
-        "The sensor connects to the I2C bus: SDA to GPIO 2 (SDA), SCL to GPIO 3 (SCL). I2C needs to be enabled: run "
-        "<code>sudo raspi-config</code> and enable I2C in the interface options.",
+    requirements = (
+        I2cBusRequirement(
+            get_bus=lambda config: config.temp_sensor_i2cbus,
+            get_address=lambda config: config.temp_sensor_address,
+        ),
     )
 
     temp_sensor_i2cbus: int = config_field(
         default=1,
         label=N_("I2C Bus"),
         help_text=N_(
-            "1 is the bus of GPIO 2 and 3. For a sensor on another bus, for example one made on other pins with "
-            "<code>dtoverlay=i2c-gpio</code>, use its number: <code>i2cdetect -l</code> lists the buses.",
+            "1 is the bus of GPIO 2 (SDA) and 3 (SCL). For a sensor on another bus, use its number, e.g. 3 for the "
+            "bus made by adding <code>dtoverlay=i2c-gpio,bus=3</code> to <code>config.txt</code>, which is on GPIO 23 "
+            "(SDA) and 24 (SCL). To use other GPIOs, set them on that line, e.g. "
+            "<code>dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=5,i2c_gpio_scl=6</code> for GPIO 5 (SDA) and 6 (SCL).",
         ),
         min_value=0,
     )
@@ -256,8 +313,8 @@ class I2cSensorConfig(SensorInputConfig):
     temp_sensor_address: HexInt = config_field(
         label=N_("I2C Address"),
         help_text=N_(
-            "Address of the sensor, in hexadecimal. Find it by running <code>i2cdetect -y 1</code> (from the "
-            "<code>i2c-tools</code> package) on your Raspberry Pi.",
+            "Address of the sensor, in hexadecimal. Find it by running <code>i2cdetect -y &lt;bus&gt;</code>, e.g. "
+            "<code>i2cdetect -y 1</code>, after installing it with <code>sudo apt install i2c-tools</code>.",
         ),
         min_value=0,
         max_value=127,

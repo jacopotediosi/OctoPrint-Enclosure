@@ -8,6 +8,7 @@ from typing import ClassVar
 
 from typing_extensions import override
 
+from octoprint_enclosure.requirements import GpioChipRequirement
 from octoprint_enclosure.utils import N_, MeasurementType
 
 from .base import PinSensor, PinSensorConfig, Reading, SensorError
@@ -20,10 +21,9 @@ WORKER_TIMEOUT_SECONDS = 30
 class DhtConfig(PinSensorConfig):
     """The configuration of a DHT sensor."""
 
-    help_text = N_(
-        '<span class="label label-important">Attention</span> These sensors need the <code>libgpiod2</code> system '
-        "package. Install it with the command: <code>sudo apt install libgpiod2</code>.",
-    )
+    help_text = N_("Keep the wires short when the sensor is powered from 3.3V, at most 1 m.")
+
+    requirements = (*PinSensorConfig.requirements, GpioChipRequirement())
 
 
 class _DhtSensor(PinSensor[DhtConfig]):

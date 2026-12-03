@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from octoprint_enclosure.actions import Actions
     from octoprint_enclosure.automations import Automations
-    from octoprint_enclosure.engine import ControlLoop, OutputExecutor, Scheduler, SensorTester
+    from octoprint_enclosure.engine import ControlLoop, OutputExecutor, RequirementChecker, Scheduler, SensorTester
     from octoprint_enclosure.frontend import Frontend
     from octoprint_enclosure.hardware import GpioBackend, I2cBackend
     from octoprint_enclosure.inputs import GpioInputs, SensorPoller, Sensors
@@ -52,6 +52,9 @@ class PluginContext:
     output_executor: OutputExecutor
     control_loop: ControlLoop
     sensor_tester: SensorTester
+
+    # Requirements
+    requirement_checker: RequirementChecker
 
     # Notifications
     notifications: Notifications

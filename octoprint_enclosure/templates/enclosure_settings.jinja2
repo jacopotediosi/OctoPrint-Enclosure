@@ -41,7 +41,7 @@
                 <div data-bind="foreach: pluginSettings().rpi_inputs">
                     {% call settings_item_card("rpi_inputs") %}
                         <div class="enclosure-sensor-test-wrapper"
-                             data-bind="if: input_type() === 'temperature_sensor' && $root.hasSensorsTestPermission()">
+                             data-bind="if: input_type() === 'temperature_sensor' && $root.hasSettingsPermission()">
                             <button type="button"
                                     class="btn"
                                     data-bind="click: $root.testSensor, disable: $root.isSensorTestRunning() || $root.isSettingsInvalid('rpi_inputs', $data)">

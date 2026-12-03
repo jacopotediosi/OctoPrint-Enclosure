@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import MISSING, dataclass, fields
-from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, NewType, Optional, get_type_hints
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, NamedTuple, NewType, Optional, get_type_hints
 
 from octoprint_enclosure.utils import HEX_COLOR_PATTERN, Rgb, is_number, parse_hex_color
 
@@ -34,6 +34,14 @@ def _parse_bool(value: object) -> bool:
 
 def _parse_object(value: object) -> dict:
     if not isinstance(value, dict):
+        raise TypeError
+    return value
+
+
+def _parse_lists_of_objects(value: object) -> dict[str, list[dict]]:
+    if not isinstance(value, dict) or not all(
+        isinstance(items, list) and all(isinstance(item, dict) for item in items) for items in value.values()
+    ):
         raise TypeError
     return value
 
@@ -77,6 +85,11 @@ class JsonType(NamedTuple):
 JSON_TYPES: dict[Any, JsonType] = {
     bool: JsonType("true or false", _parse_bool, {"type": "boolean"}),
     dict: JsonType("an object", _parse_object, {"type": "object"}),
+    Dict[str, List[dict]]: JsonType(
+        "an object of lists of objects",
+        _parse_lists_of_objects,
+        {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "object"}}},
+    ),
     Optional[float]: JsonType("a number or null", _parse_number_or_null, {"type": ["number", "null"]}),
     Percent: JsonType("a number from 0 to 100", _parse_percent, {"type": "number", "minimum": 0, "maximum": 100}),
     Rgb: JsonType(

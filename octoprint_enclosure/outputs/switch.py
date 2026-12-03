@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional
 
 from octoprint_enclosure.config import HexInt, config_field
+from octoprint_enclosure.requirements import GpioMemoryRequirement, I2cBusRequirement
 from octoprint_enclosure.utils import N_, LabeledValue
 
 from .config import OutputConfig
@@ -14,9 +15,26 @@ if TYPE_CHECKING:
     from octoprint_enclosure.hardware import GpioBackend, I2cBackend
 
 
+def _uses_gpio_pin(config: SwitchConfig) -> bool:
+    return not config.gpio_i2c_enabled
+
+
+def _uses_i2c(config: SwitchConfig) -> bool:
+    return config.gpio_i2c_enabled
+
+
 @dataclass(frozen=True)
 class SwitchConfig(OutputConfig):
     """The configuration of an output with a switch, on a GPIO pin or driven by a device on the I2C bus."""
+
+    requirements = (
+        GpioMemoryRequirement(applies=_uses_gpio_pin),
+        I2cBusRequirement(
+            get_bus=lambda config: config.gpio_i2c_bus,
+            get_address=lambda config: config.gpio_i2c_address,
+            applies=_uses_i2c,
+        ),
+    )
 
     gpio_i2c_enabled: bool = config_field(
         default=False,
@@ -27,7 +45,7 @@ class SwitchConfig(OutputConfig):
 
     gpio_pin: Optional[int] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and int | None fails on Python < 3.10
         label=N_("GPIO"),
-        help_text=N_("GPIO the output is connected to."),
+        help_text=N_("GPIO the output is connected to (the GPIO number, not the physical pin)."),
         min_value=0,
         visible_if={"gpio_i2c_enabled": [False]},
         in_summary=True,
@@ -38,9 +56,10 @@ class SwitchConfig(OutputConfig):
         default=1,
         label=N_("I2C Bus"),
         help_text=N_(
-            "1 is the bus of GPIO 2 and 3. For a device on another bus, for example one made on other pins with "
-            "<code>dtoverlay=i2c-gpio</code>, use its number: <code>i2cdetect -l</code> lists the buses. I2C needs to "
-            "be enabled: run <code>sudo raspi-config</code> and enable I2C in the interface options.",
+            "1 is the bus of GPIO 2 (SDA) and 3 (SCL). For a device on another bus, use its number, e.g. 3 for the "
+            "bus made by adding <code>dtoverlay=i2c-gpio,bus=3</code> to <code>config.txt</code>, which is on GPIO 23 "
+            "(SDA) and 24 (SCL). To use other GPIOs, set them on that line, e.g. "
+            "<code>dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=5,i2c_gpio_scl=6</code> for GPIO 5 (SDA) and 6 (SCL).",
         ),
         min_value=0,
         visible_if={"gpio_i2c_enabled": [True]},
@@ -50,8 +69,8 @@ class SwitchConfig(OutputConfig):
     gpio_i2c_address: Optional[HexInt] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and HexInt | None fails on Python < 3.10
         label=N_("I2C Address"),
         help_text=N_(
-            "Address of the device, in hexadecimal. Find it by running <code>i2cdetect -y 1</code> (from the "
-            "<code>i2c-tools</code> package) on your Raspberry Pi.",
+            "Address of the device, in hexadecimal. Find it by running <code>i2cdetect -y &lt;bus&gt;</code>, e.g. "
+            "<code>i2cdetect -y 1</code>, after installing it with <code>sudo apt install i2c-tools</code>.",
         ),
         min_value=0,
         max_value=127,
@@ -99,7 +118,8 @@ class SwitchConfig(OutputConfig):
     active_low: Optional[bool] = config_field(  # noqa: UP045 - BaseConfig.from_settings evaluates, and bool | None fails on Python < 3.10
         label=N_("Active Level"),
         help_text=N_(
-            "Choose Low if your device turns on when the pin is connected to ground, as most relay modules do.",
+            "Choose Low if your device turns on when the pin is connected to ground, as most relay modules do. On a "
+            "relay module with a JD-VCC jumper, remove the jumper, and power VCC from 3.3V and JD-VCC from 5V.",
         ),
         choices=[LabeledValue(value=False, label=N_("High")), LabeledValue(value=True, label=N_("Low"))],
         visible_if={"gpio_i2c_enabled": [False]},

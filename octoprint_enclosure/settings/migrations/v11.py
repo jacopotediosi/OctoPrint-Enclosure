@@ -66,6 +66,7 @@ def migrate(plugin_settings: PluginSettings, logger: logging.Logger) -> None:
     _swap_i2c_data_of_active_low_outputs(rpi_outputs)
     _convert_i2c_numbers_to_hexadecimal(rpi_inputs, rpi_outputs)
     _rename_sensor_types(rpi_inputs)
+    _rename_input_keys(rpi_inputs)
     _replace_empty_values_with_defaults(rpi_inputs, rpi_outputs, actions, automations)
 
     plugin_settings.set(["rpi_inputs"], rpi_inputs)
@@ -876,6 +877,19 @@ def _rename_sensor_types(rpi_inputs: list[dict]) -> None:
         sensor_type = rpi_input.get("temp_sensor_type")
         if isinstance(sensor_type, str) and sensor_type in new_sensor_types:
             rpi_input["temp_sensor_type"] = new_sensor_types[sensor_type]
+
+
+def _rename_input_keys(rpi_inputs: list[dict]) -> None:
+    """Rename the keys of the inputs whose name changed in version 11.
+
+    - "ds18b20_serial" becomes "one_wire_serial": the serial number is a field of every sensor on the 1-Wire bus, not
+      only of the DS18B20.
+    """
+    new_input_keys = {"ds18b20_serial": "one_wire_serial"}
+    for rpi_input in rpi_inputs:
+        for old_key, new_key in new_input_keys.items():
+            if old_key in rpi_input:
+                rpi_input[new_key] = rpi_input.pop(old_key)
 
 
 def _replace_empty_values_with_defaults(

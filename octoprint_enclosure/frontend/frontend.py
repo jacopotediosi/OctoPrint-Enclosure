@@ -3,18 +3,28 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import TYPE_CHECKING
 
-from octoprint_enclosure.api import AutomationResponse, InputResponse, OutputResponse, SensorTestOutcomeResponse
+from octoprint.access.permissions import Permissions
+
+from octoprint_enclosure.api import (
+    AutomationResponse,
+    InputResponse,
+    OutputResponse,
+    SensorTestOutcomeResponse,
+    SettingsItemIdResponse,
+)
 from octoprint_enclosure.permissions import PluginPermission
 
 if TYPE_CHECKING:
     import logging
     from collections.abc import Iterable, Mapping
 
+    from octoprint.access.permissions import OctoPrintPermission
     from octoprint.plugin.core import PluginManager
     from typing_extensions import Literal
 
     from octoprint_enclosure.api.responses import SettingsItemResponse
     from octoprint_enclosure.automations import Automations
+    from octoprint_enclosure.engine.requirement_checker import RequirementsCheckOutcome
     from octoprint_enclosure.inputs import GpioInputs, Reading, SensorPoller, Sensors
     from octoprint_enclosure.outputs import Outputs, Thermostat
 
@@ -93,25 +103,47 @@ class Frontend:
         """Update the automations."""
         self._send_settings_items("automations", AutomationResponse.from_automations(self._automations))
 
+    def update_unmet_requirements(self, requirements_check_outcomes: Iterable[RequirementsCheckOutcome]) -> None:
+        """Update the saved settings items with unmet requirements.
+
+        Args:
+            requirements_check_outcomes (Iterable[RequirementsCheckOutcome]): The outcomes of the requirements checks
+                for the saved settings items.
+
+        """
+        settings_item_ids = [
+            SettingsItemIdResponse(
+                settings_list=requirements_check_outcome.settings_list,
+                id=requirements_check_outcome.index_id,
+            )
+            for requirements_check_outcome in requirements_check_outcomes
+            if requirements_check_outcome.unmet
+        ]
+        self._send(
+            {"unmet_requirements": [asdict(settings_item_id) for settings_item_id in settings_item_ids]},
+            PluginPermission.STATUS,
+        )
+
     def show_message(self, message: str, message_type: Literal["success", "error"]) -> None:
         """Show a popup message."""
         self._send({"is_msg": True, "msg": message, "msg_type": message_type}, PluginPermission.STATUS)
 
     def show_sensor_test(self, test_id: str, reading: Reading | None, error: str | None) -> None:
-        """Show the outcome of a sensor test to the users who can test sensors."""
+        """Show the outcome of a sensor test to the users who can change the settings."""
         outcome = SensorTestOutcomeResponse.from_outcome(test_id, reading, error)
-        self._send({"sensor_test": asdict(outcome)}, PluginPermission.SENSORS_TEST)
+        self._send({"sensor_test": asdict(outcome)}, Permissions.SETTINGS)
 
     def _send_settings_items(self, key: str, settings_items: Iterable[SettingsItemResponse]) -> None:
         sorted_settings_items = sorted(settings_items, key=lambda settings_item: settings_item.id)
         self._send({key: [asdict(settings_item) for settings_item in sorted_settings_items]}, PluginPermission.STATUS)
 
-    def _send(self, data: dict, permission: PluginPermission) -> None:
+    def _send(self, data: dict, permission: PluginPermission | OctoPrintPermission) -> None:
+        octoprint_permission = permission.to_octoprint() if isinstance(permission, PluginPermission) else permission
         try:
             self._plugin_manager.send_plugin_message(
                 self._plugin_identifier,
                 data,
-                permissions=[permission.to_octoprint()],
+                permissions=[octoprint_permission],
             )
         except Exception:
             self._logger.exception("Error sending a message to the UI")

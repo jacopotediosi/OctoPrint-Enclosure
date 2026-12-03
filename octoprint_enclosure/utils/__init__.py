@@ -5,6 +5,7 @@ from .enum_utils import LabeledEnum, LabeledValue, check_all_members_mapped
 from .gcode_utils import parse_gcode_params
 from .measurement import MeasurementType, TemperatureUnit
 from .number_utils import clamp, format_hex, is_number, parse_float, parse_hex, parse_int
+from .os_utils import get_user_name
 from .time_utils import parse_hhmm, seconds_until_next
 from .translation_utils import N_
 
@@ -21,6 +22,7 @@ __all__ = [
     "crc16_modbus",
     "format_hex",
     "format_hex_color",
+    "get_user_name",
     "is_number",
     "parse_bool",
     "parse_float",

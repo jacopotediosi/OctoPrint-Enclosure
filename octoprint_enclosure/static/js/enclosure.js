@@ -115,49 +115,93 @@ $(function () {
     // ##########
     const self = this
 
-    // OctoPrint view models
+    // ### OctoPrint view models
+
     self.settingsViewModel = parameters[0]
     self.loginStateViewModel = parameters[1]
     self.accessViewModel = parameters[2]
     self.printerStateViewModel = parameters[3]
 
-    // Settings items shown in the tab and in the navbar
+    // ### Settings items
+
+    /** Inputs settings items */
     self.inputs = ko.observableArray()
+    /** Outputs settings items */
     self.outputs = ko.observableArray()
+    /** Actions settings items */
     self.actions = ko.observableArray()
+    /** Automations settings items */
     self.automations = ko.observableArray()
 
-    // Settings items whose card is open
-    self.openSettingsItems = ko.observableArray()
+    // ### Runtime states
 
-    // Runtime state of inputs, outputs and automations, by id
+    /** Runtime state of inputs, by id */
     self.inputStates = {}
+    /** Runtime state of outputs, by id */
     self.outputStates = {}
+    /** Runtime state of automations, by id */
     self.automationStates = {}
 
-    // Number of frontend pushes received, by kind of state
+    /** Number of frontend pushes received, by kind of state */
     self.pushCounts = { inputs: 0, outputs: 0, automations: 0 }
 
-    // Keys that the settings items of each settings list have
+    // ### Temperatures
+
+    /** Temperature units by name, each with its symbol and how it converts from Celsius */
+    self.temperatureUnits = {}
+
+    // ### Settings forms
+
+    /** Keys that the settings items of each settings list have */
     self.settingsKeys = {}
 
-    // The fields of the settings forms as the backend describes them, by their path
+    /** The fields of the settings forms, by their path */
     self.settingsFieldsByPath = {}
 
-    // The name of each settings item that is not valid
-    self.invalidSettingsItemNames = ko.observable([])
-
-    // How long to wait for the outcome of a sensor test
-    const SENSOR_TEST_TIMEOUT_MS = 60 * 1000
-
-    // The last sensor test run
-    self.lastSensorTest = ko.observable(null)
-
-    // Types of sensor that read each kind of measurement, as the backend declares them
+    /** Types of sensor that read each kind of measurement */
     self.sensorTypesByMeasurementType = {}
 
-    // Temperature units by name, each with its symbol and how it converts from Celsius, as the backend declares them
-    self.temperatureUnits = {}
+    /** Settings items whose card is open */
+    self.openSettingsItems = ko.observableArray()
+
+    // ### Invalid settings
+
+    /** The name of each settings item that is not valid */
+    self.invalidSettingsItemNames = ko.observable([])
+
+    /** The notification about the settings items that are not valid, or null if none is shown */
+    self.invalidSettingsNotification = null
+
+    // ### Sensor tests
+
+    /** How long to wait for the outcome of a sensor test */
+    const SENSOR_TEST_TIMEOUT_MS = 60 * 1000
+
+    /** The last sensor test run */
+    self.lastSensorTest = ko.observable(null)
+
+    // ### Requirements
+
+    /** How often to check the requirements of the settings items while the settings are open */
+    const REQUIREMENTS_CHECK_INTERVAL_MS = 5 * 1000
+
+    /** How long to wait after the settings items change before checking their requirements again */
+    const REQUIREMENTS_RECHECK_DELAY_MS = 500
+
+    /** The last check of the requirements: the body sent to the backend, and the unmet requirements the backend listed */
+    self.lastRequirementsCheck = ko.observable({ body: { settings_lists: {} }, unmetRequirements: [] })
+
+    /** The settings items with unmet requirements */
+    self.settingsItemsWithUnmetRequirements = ko.observable([])
+
+    /** Number of frontend pushes of the settings items with unmet requirements received */
+    self.unmetRequirementsPushCount = 0
+
+    /** The timer that checks the requirements while the settings are open */
+    self.requirementsCheckTimer = null
+
+    /** The subscription that checks the requirements again after the settings items change in settings tab */
+    self.requirementsRecheckSubscription = null
 
     // ##########
     // ### Helpers
@@ -172,8 +216,7 @@ $(function () {
     }
 
     self.notify = function (text, type, options) {
-      // eslint-disable-next-line no-new
-      new PNotify($.extend({
+      return new PNotify($.extend({
         title: 'Enclosure',
         title_escape: true,
         text,
@@ -205,7 +248,10 @@ $(function () {
     self.hasOutputsControlPermission = self.hasPluginPermissionKo('OUTPUTS_CONTROL')
     self.hasActionsRunPermission = self.hasPluginPermissionKo('ACTIONS_RUN')
     self.hasAutomationsEnablePermission = self.hasPluginPermissionKo('AUTOMATIONS_ENABLE')
-    self.hasSensorsTestPermission = self.hasPluginPermissionKo('SENSORS_TEST')
+
+    self.hasSettingsPermission = ko.pureComputed(function () {
+      return self.loginStateViewModel.hasPermission(self.accessViewModel.permissions.SETTINGS)
+    })
 
     self.canSendGcode = ko.pureComputed(function () {
       return self.hasActionsRunPermission() && self.printerStateViewModel.isOperational()
@@ -504,6 +550,11 @@ $(function () {
       return ''
     }
 
+    self.isSettingsFieldInvalid = function (fieldPath, item) {
+      return self.settingsFieldProblem(fieldPath, item) !== '' ||
+        self.unmetRequirementMessages(fieldPath, item).length > 0
+    }
+
     self.isSettingsInvalid = function (listPath, item) {
       // Check each field of a form, and the forms it contains
       const isFormInvalid = function (form, item) {
@@ -519,7 +570,7 @@ $(function () {
           const variant = (field.variants || []).filter(function (variant) {
             return String(variant.value) === String(ko.unwrap(item[field.name]))
           })[0]
-          return self.settingsFieldProblem(field.path, item) !== '' ||
+          return self.isSettingsFieldInvalid(field.path, item) ||
             (variant !== undefined && isFormInvalid(variant.form, item))
         })
       }
@@ -535,21 +586,34 @@ $(function () {
         actions: gettext('Action'),
         automations: gettext('Automation')
       }
-      const names = []
+      const invalidSettingsItemNames = []
       Object.keys(kindByListName).forEach(function (listName) {
         self.pluginSettings()[listName]().forEach(function (settingsItem) {
           if (self.isSettingsInvalid(listName, settingsItem)) {
-            names.push(kindByListName[listName] + ' ' + ko.unwrap(settingsItem.index_id))
+            invalidSettingsItemNames.push(kindByListName[listName] + ' ' + ko.unwrap(settingsItem.index_id))
           }
         })
       })
-      self.invalidSettingsItemNames(names)
 
-      // Notify the user
+      // Add the saved settings items with unmet requirements
+      self.settingsItemsWithUnmetRequirements().forEach(function (settingsItem) {
+        const settingsItemName = kindByListName[settingsItem.settings_list] + ' ' + settingsItem.id
+        if (invalidSettingsItemNames.indexOf(settingsItemName) < 0) invalidSettingsItemNames.push(settingsItemName)
+      })
+
+      // Check if the invalid settings items changed
+      const changed = invalidSettingsItemNames.join(', ') !== self.invalidSettingsItemNames().join(', ')
+
+      // Show the names in the alert of the tab
+      self.invalidSettingsItemNames(invalidSettingsItemNames)
+
+      // Create a new alert or update the current one
       const invalidSettingsAlert = $('#enclosure-invalid-settings-alert')
-      if (names.length && invalidSettingsAlert.length) {
-        self.notify(invalidSettingsAlert.text(), 'error', { hide: false })
-      }
+      if (!changed) return
+      if (self.invalidSettingsNotification !== null) self.invalidSettingsNotification.remove()
+      self.invalidSettingsNotification = invalidSettingsItemNames.length && invalidSettingsAlert.length
+        ? self.notify(invalidSettingsAlert.text(), 'error', { hide: false })
+        : null
     }
 
     // ##########
@@ -644,6 +708,48 @@ $(function () {
     }
 
     // ##########
+    // ### Requirements
+    // ##########
+
+    self.checkRequirements = function () {
+      const settings = self.pluginSettings()
+      const requirementsCheckBody = {
+        settings_lists: _.mapValues(self.settingsKeys, function (_keys, listName) {
+          return ko.mapping.toJS(settings[listName])
+        })
+      }
+      OctoPrint.postJson(self.buildPluginUrl('requirements/check'), requirementsCheckBody)
+        .done(function (unmetRequirements) {
+          self.lastRequirementsCheck({ body: requirementsCheckBody, unmetRequirements })
+        })
+    }
+
+    self.unmetRequirementMessages = function (fieldPath, settingsItem) {
+      // Find the settings list and the field name
+      const pathParts = fieldPath.split('.')
+      const settingsList = pathParts[0]
+      const fieldName = pathParts[pathParts.length - 1]
+      const lastRequirementsCheck = self.lastRequirementsCheck()
+
+      // Find the settings item in the last requirements check
+      const checkedItem = (lastRequirementsCheck.body.settings_lists[settingsList] || []).find(function (item) {
+        return self.isSameId(item.index_id, ko.unwrap(settingsItem.index_id))
+      })
+
+      // Stop if the settings item wasn't checked, or its field changed since
+      if (checkedItem === undefined || checkedItem[fieldName] !== ko.unwrap(settingsItem[fieldName])) return []
+
+      // Build the messages of the unmet requirements of the field
+      return lastRequirementsCheck.unmetRequirements.filter(function (requirement) {
+        return requirement.settings_list === settingsList && requirement.type_field === fieldName &&
+          self.isSameId(requirement.id, checkedItem.index_id)
+      }).map(function (requirement) {
+        const values = _.mapValues(requirement.message_values, function (value) { return _.escape(String(value)) })
+        return _.sprintf(gettext(requirement.message_template), values)
+      })
+    }
+
+    // ##########
     // ### Runtime state
     // ##########
 
@@ -719,10 +825,14 @@ $(function () {
     }
 
     self.refreshState = function () {
+      // Without the status permission, forget the settings items with unmet requirements
       if (!self.hasStatusPermission()) {
+        self.settingsItemsWithUnmetRequirements([])
+        self.reportInvalidSettingsItems()
         return
       }
 
+      // Get the state of each kind, unless a push brought a newer one meanwhile
       Object.keys(self.pushCounts).forEach(function (kind) {
         const pushCount = self.pushCounts[kind]
         OctoPrint.get(self.buildPluginUrl(kind)).done(function (settingsItems) {
@@ -734,6 +844,17 @@ $(function () {
           self.applyState(data)
         })
       })
+
+      // Get the saved settings items with unmet requirements, unless a push brought newer ones meanwhile, and report
+      // the settings items that are not valid
+      const unmetRequirementsPushCount = self.unmetRequirementsPushCount
+      OctoPrint.get(self.buildPluginUrl('requirements/unmet'))
+        .done(function (settingsItems) {
+          if (self.unmetRequirementsPushCount === unmetRequirementsPushCount) {
+            self.settingsItemsWithUnmetRequirements(settingsItems)
+          }
+        })
+        .always(self.reportInvalidSettingsItems)
     }
 
     // ##########
@@ -970,17 +1091,41 @@ $(function () {
       if (gpioAlert.length) {
         self.notify(gpioAlert.text(), 'error', { hide: false })
       }
-      self.reportInvalidSettingsItems()
+
+      // Get the runtime state, and report the settings items that are not valid
+      self.refreshState()
     }
 
     self.onUserPermissionsChanged = self.onUserLoggedIn = self.onUserLoggedOut = self.onServerReconnect = self.refreshState
 
     self.onSettingsShown = function () {
+      // Close the cards of the settings items, and reset the last sensor test
       self.openSettingsItems.removeAll()
       self.lastSensorTest(null)
+
+      // Check the requirements now, and every few seconds
+      clearInterval(self.requirementsCheckTimer)
+      self.checkRequirements()
+      self.requirementsCheckTimer = setInterval(self.checkRequirements, REQUIREMENTS_CHECK_INTERVAL_MS)
+
+      // Check the requirements again shortly after the settings items change
+      if (self.requirementsRecheckSubscription !== null) self.requirementsRecheckSubscription.dispose()
+      self.requirementsRecheckSubscription = ko.pureComputed(function () {
+        const settings = self.pluginSettings()
+        return _.mapValues(self.settingsKeys, function (_keys, listName) { return ko.mapping.toJS(settings[listName]) })
+      }).extend({ rateLimit: { timeout: REQUIREMENTS_RECHECK_DELAY_MS, method: 'notifyWhenChangesStop' } })
+        .subscribe(self.checkRequirements)
     }
 
     self.onSettingsHidden = function () {
+      // Stop checking the requirements, and forget the last requirements check
+      clearInterval(self.requirementsCheckTimer)
+      self.requirementsCheckTimer = null
+      if (self.requirementsRecheckSubscription !== null) self.requirementsRecheckSubscription.dispose()
+      self.requirementsRecheckSubscription = null
+      self.lastRequirementsCheck({ body: { settings_lists: {} }, unmetRequirements: [] })
+
+      // Get the runtime state again, for the settings that may have been saved
       self.refreshState()
     }
 
@@ -991,6 +1136,13 @@ $(function () {
 
       if (data.sensor_test) {
         self.receiveSensorTestOutcome(data.sensor_test)
+        return
+      }
+
+      if (data.unmet_requirements) {
+        self.unmetRequirementsPushCount++
+        self.settingsItemsWithUnmetRequirements(data.unmet_requirements)
+        self.reportInvalidSettingsItems()
         return
       }
 

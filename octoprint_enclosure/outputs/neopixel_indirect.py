@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing_extensions import override
 
 from octoprint_enclosure.config import HexInt, config_field
+from octoprint_enclosure.requirements import I2cBusRequirement
 from octoprint_enclosure.utils import N_
 
 from .color import ColorOutput
@@ -17,11 +18,21 @@ BUS = 1
 class NeopixelIndirectConfig(OutputConfig):
     """The configuration of NeoPixels driven by a microcontroller on the I2C bus."""
 
+    help_text = N_(
+        "Connect a 5V microcontroller, e.g. an Arduino Uno, to the I2C bus through a level shifter. Then, in the "
+        "Arduino IDE, install the Adafruit NeoPixel library and upload "
+        "<code>extras/octoprint_neopixel/octoprint_neopixel.ino</code> to the microcontroller.",
+    )
+
+    requirements = (
+        I2cBusRequirement(get_bus=lambda _config: BUS, get_address=lambda config: config.microcontroller_address),
+    )
+
     microcontroller_address: HexInt = config_field(
         label=N_("Microcontroller Address"),
         help_text=N_(
-            "Address of the microcontroller, in hexadecimal. Find it by running <code>i2cdetect -y 1</code> (from the "
-            "<code>i2c-tools</code> package) on your Raspberry Pi.",
+            "Address of the microcontroller, in hexadecimal. Find it by running <code>i2cdetect -y -a 1</code>, after "
+            "installing it with <code>sudo apt install i2c-tools</code>.",
         ),
         min_value=0,
         max_value=127,
@@ -30,11 +41,7 @@ class NeopixelIndirectConfig(OutputConfig):
 
     gpio_pin: int = config_field(
         label=N_("Microcontroller Pin"),
-        help_text=N_(
-            '<span class="label label-important">Attention</span> NeoPixels need a microcontroller (e.g., an Arduino) '
-            "connected to the I2C bus, which needs to be enabled: run <code>sudo raspi-config</code> and enable I2C "
-            "in the interface options. This is the pin of the microcontroller the NeoPixels are connected to.",
-        ),
+        help_text=N_("Pin of the microcontroller the NeoPixels are connected to."),
         min_value=0,
         max_value=255,
     )

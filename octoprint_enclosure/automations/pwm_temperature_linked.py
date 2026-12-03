@@ -23,7 +23,7 @@ class PwmTemperatureLinkedConfig(AutomationConfig):
     """
 
     help_text = N_(
-        '<span class="label label-info">Info:</span> Sets the duty cycle of a PWM output from the temperature read by '
+        "Sets the duty cycle of a PWM output from the temperature read by "
         "a sensor: duty A at temperature A, duty B at temperature B, in proportion between the two. It works while "
         "its conditions are satisfied, for example only during a print; when they stop being satisfied, the output "
         "is turned off.",

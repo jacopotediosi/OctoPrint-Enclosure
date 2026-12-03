@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from smbus2 import SMBus, i2c_msg
 from typing_extensions import override
 
-from octoprint_enclosure.utils import MeasurementType
+from octoprint_enclosure.utils import N_, MeasurementType
 
 from .base import I2cSensorConfig, Reading, Sensor
 
@@ -23,6 +23,11 @@ MEASURE_RESPONSE_BYTES = 1 + 2 * MEASURE_RESPONSE_HUM_TEMP_BITS // 8
 @dataclass(frozen=True)
 class Aht10Config(I2cSensorConfig):
     """The configuration of an AHT10 sensor."""
+
+    help_text = N_(
+        "The AHT10 must be the only device on its bus: if other devices use it, connect the AHT10 to another bus and "
+        "set that bus in I2C Bus.",
+    )
 
 
 class Aht10Sensor(Sensor[Aht10Config]):

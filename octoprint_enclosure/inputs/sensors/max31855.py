@@ -6,6 +6,7 @@ import spidev  # ty: ignore[unresolved-import] - spidev is a compiled module wit
 from typing_extensions import override
 
 from octoprint_enclosure.config import HexInt, config_field
+from octoprint_enclosure.requirements import SpiDeviceRequirement
 from octoprint_enclosure.utils import N_, LabeledValue, MeasurementType
 
 from .base import Reading, Sensor, SensorError, SensorInputConfig
@@ -27,14 +28,13 @@ RESPONSE_FAULTS = {
 class Max31855Config(SensorInputConfig):
     """The configuration of a MAX31855 sensor."""
 
-    help_text = N_(
-        "The sensor connects to the SPI bus: SCLK to GPIO 11 (SCLK), MISO to GPIO 9 (MISO). SPI needs to be enabled: "
-        "run <code>sudo raspi-config</code> and enable SPI in the interface options.",
-    )
+    help_text = N_("The sensor connects to the SPI bus: SCLK to GPIO 11 (SCLK), MISO to GPIO 9 (MISO).")
+
+    requirements = (SpiDeviceRequirement(get_bus_and_chip_select=lambda config: (SPI_BUS, config.temp_sensor_address)),)
 
     temp_sensor_address: HexInt = config_field(
         label=N_("Chip Select"),
-        help_text=N_("Chip select: CE0 on GPIO 8 or CE1 on GPIO 7."),
+        help_text=N_("CE0 on GPIO 8 or CE1 on GPIO 7."),
         choices=[LabeledValue(value="0", label="CE0"), LabeledValue(value="1", label="CE1")],
     )
     """The SPI chip select of the sensor, 0 for CE0 or 1 for CE1."""

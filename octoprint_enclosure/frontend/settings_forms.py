@@ -165,6 +165,7 @@ class SettingsForms:
                         "value": variant_member.value,
                         "label": variant_member.label,
                         "help_text": variant_class.config_class.help_text,
+                        "help_text_values": variant_class.config_class.help_text_values,
                         "form": [field for field in form if field["name"] not in names],
                     },
                 )

@@ -20,10 +20,7 @@ if TYPE_CHECKING:
 class OnOffCycleConfig(AutomationConfig, OutputSetpointConfig):
     """The configuration of an automation that turns an output on and off in turn."""
 
-    help_text = N_(
-        '<span class="label label-info">Info:</span> Turns an output on and off in turn, on for the on time and off '
-        "for the off time.",
-    )
+    help_text = N_("Turns an output on and off in turn, on for the on time and off for the off time.")
 
     output: OutputId = config_field(label=N_("Output"), help_text=N_("Output to turn on and off in turn."))
     """The id of the output to control."""

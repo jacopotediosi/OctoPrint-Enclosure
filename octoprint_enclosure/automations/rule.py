@@ -40,7 +40,7 @@ class RuleConfig(AutomationConfig):
     """The configuration of an automation rule."""
 
     help_text = N_(
-        '<span class="label label-info">Info:</span> Does something when its trigger fires, for example controls an '
+        "Does something when its trigger fires, for example controls an "
         "output when a button connected to a GPIO input is pressed, or when the temperature goes above a threshold.",
     )
 

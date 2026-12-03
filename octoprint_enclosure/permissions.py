@@ -72,16 +72,6 @@ class PluginPermission(LabeledEnum):
         dangerous=True,
         default_groups=[ADMIN_GROUP, USER_GROUP],
     )
-    SENSORS_TEST = PermissionValue(
-        value="SENSORS_TEST",
-        label="Test sensors",
-        description="Allows to try the settings of a sensor before saving them, by reading it once. "
-        'Includes the "Status" permission.',
-        roles=["sensors_test"],
-        permissions=["PLUGIN_ENCLOSURE_STATUS"],
-        dangerous=True,
-        default_groups=[ADMIN_GROUP],
-    )
 
     description: str
     """The description of the permission."""

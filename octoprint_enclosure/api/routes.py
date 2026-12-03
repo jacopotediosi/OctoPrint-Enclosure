@@ -8,6 +8,8 @@ import octoprint.plugin
 from flask import request
 from werkzeug.exceptions import BadRequest
 
+from octoprint_enclosure.permissions import PluginPermission
+
 from .bodies import BodyError
 from .responses import error_response
 
@@ -15,8 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from flask import Response
-
-    from octoprint_enclosure.permissions import PluginPermission
+    from octoprint.access.permissions import OctoPrintPermission
 
     from .bodies import Body
 
@@ -31,7 +32,7 @@ class Route:
     path: str
     """The path of the route, with its parameters as Flask writes them, e.g. `/outputs/<int:output_id>`."""
 
-    permission: PluginPermission
+    permission: PluginPermission | OctoPrintPermission
     """The permission the requests need."""
 
     body: type[Body] | None
@@ -56,7 +57,7 @@ def route(
     method: str,
     path: str,
     *,
-    permission: PluginPermission,
+    permission: PluginPermission | OctoPrintPermission,
     body: type[Body] | None = None,
     responses: Mapping[int, object],
     errors: Mapping[int, str] | None = None,
@@ -66,7 +67,7 @@ def route(
     Args:
         method (str): The HTTP method.
         path (str): The path of the route, with its parameters as Flask writes them, e.g. `/outputs/<int:output_id>`.
-        permission (PluginPermission): The permission the requests need.
+        permission (PluginPermission | OctoPrintPermission): The permission the requests need.
         body (type[Body] | None): The body of the requests, read from their JSON and passed to the method as `body`,
             or None if the route takes none.
         responses (Mapping[int, object]): The successful responses, by HTTP status code. Each value is the body: a
@@ -83,7 +84,7 @@ def route(
     def decorator(function: Callable[..., Response]) -> Callable[..., Response]:
         @functools.wraps(function)
         def wrapper(*args: object, **kwargs: object) -> Response:
-            octoprint_permission = permission.to_octoprint()
+            octoprint_permission = permission.to_octoprint() if isinstance(permission, PluginPermission) else permission
             if not octoprint_permission.can():
                 return error_response(403, f'The permission "{octoprint_permission.get_name()}" is needed.')
 

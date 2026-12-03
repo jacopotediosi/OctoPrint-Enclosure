@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from typing_extensions import override
 
 from octoprint_enclosure.config import config_field
+from octoprint_enclosure.requirements import GpioMemoryRequirement
 from octoprint_enclosure.utils import N_
 
 from .base import Output, OutputError
@@ -22,9 +23,11 @@ if TYPE_CHECKING:
 class PwmConfig(OutputConfig):
     """The configuration of a PWM output."""
 
+    requirements = (GpioMemoryRequirement(),)
+
     gpio_pin: int = config_field(
         label=N_("GPIO"),
-        help_text=N_("GPIO the output is connected to."),
+        help_text=N_("GPIO the output is connected to (the GPIO number, not the physical pin)."),
         min_value=0,
         in_summary=True,
     )

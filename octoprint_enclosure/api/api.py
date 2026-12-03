@@ -10,13 +10,14 @@ from .actions import ActionsApi
 from .automations import AutomationsApi
 from .inputs import InputsApi
 from .outputs import OutputsApi
+from .requirements import RequirementsApi
 from .routes import route
 
 OPENAPI_PATH = Path(__file__).with_name("openapi.json")
 """The OpenAPI documentation of the API."""
 
 
-class Api(InputsApi, OutputsApi, ActionsApi, AutomationsApi):
+class Api(InputsApi, OutputsApi, ActionsApi, AutomationsApi, RequirementsApi):
     """The plugin HTTP APIs."""
 
     @route("GET", "/openapi.json", permission=PluginPermission.STATUS, responses={200: dict})

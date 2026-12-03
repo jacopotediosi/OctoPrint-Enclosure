@@ -14,14 +14,14 @@ authors = [
 ]
 requires-python = ">=3.7,<4"
 dependencies = [
-    "Adafruit-Blinka",  # for microcontroller.Pin used by DHT sensors
+    "Adafruit-Blinka>=8.68.1",  # min is 8.68.1 for the DHT sensors without the libgpiod2 system package
     "adafruit-circuitpython-dht>=3.5.0",  # min is 3.5.0 for adafruit_dht.exit()
     "bme680>=1.1.0",  # versions before 1.1.0 are broken
     "gpiod>=2.2.2; python_version >= '3.9'",  # Blinka 10 (Python 3.9+) needs it but doesn't declare it
     "psutil>=5.1.0",  # min is 5.1.0 for psutil.sensors_temperatures()
     "requests>=2.4.0",  # min is 2.4.0 for the (connect, read) timeout tuple
     "RPi.bme280>=0.2.0",  # min is 0.2.0 for the compensation_params in sample() signature
-    "RPi.GPIO>=0.5.11",  # min is 0.5.11 for GPIO.getmode()
+    "RPi.GPIO>=0.7.1",  # min is 0.7.1 for building with GCC 10 or later
     "rpi_ws281x>=3.1.0",  # min is 3.1.0 for the strip_type parameter of PixelStrip
     "smbus2>=0.3.0",  # min is 0.3.0 for SMBus as context manager
     "spidev>=3.2",  # min is 3.2 for SpiDev as context manager

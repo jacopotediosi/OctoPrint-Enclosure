@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from smbus2 import SMBus, i2c_msg
 from typing_extensions import override
 
+from octoprint_enclosure.requirements import I2cBusRequirement
 from octoprint_enclosure.utils import N_, MeasurementType, crc16_modbus
 
 from .base import Reading, Sensor, SensorError, SensorInputConfig
 
 BUS = 1
 ADDRESS = 0x5C
+MAX_BUS_SPEED_HZ = 100_000
 
 WAKE_UP_ATTEMPTS = 3
 
@@ -29,9 +31,14 @@ READ_RESPONSE_BYTES = 1 + 1 + REGISTER_COUNT + 2
 class Am2320Config(SensorInputConfig):
     """The configuration of an AM2320 sensor."""
 
-    help_text = N_(
-        "The sensor connects to the I2C bus: SDA to GPIO 2 (SDA), SCL to GPIO 3 (SCL). I2C needs to be enabled: run "
-        "<code>sudo raspi-config</code> and enable I2C in the interface options.",
+    help_text = N_("The sensor connects to the I2C bus: SDA to GPIO 2 (SDA), SCL to GPIO 3 (SCL).")
+
+    requirements = (
+        I2cBusRequirement(
+            get_bus=lambda _config: BUS,
+            get_address=lambda _config: ADDRESS,
+            max_speed_hz=MAX_BUS_SPEED_HZ,
+        ),
     )
 
 

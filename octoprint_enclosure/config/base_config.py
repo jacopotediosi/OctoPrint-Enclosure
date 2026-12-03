@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from dataclasses import MISSING, dataclass, fields
 from dataclasses import field as dataclass_field
-from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, get_type_hints
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, Tuple, TypeVar, get_type_hints
 
+from octoprint_enclosure.requirements import (
+    Requirement,  # noqa: TC001 - get_type_hints evaluates the annotation of requirements
+)
 from octoprint_enclosure.utils import LabeledEnum
 
 from .declaration_checks import check_declarations
@@ -92,10 +95,16 @@ class BaseConfig:
     """A configuration read from settings: each field reads the key with its name."""
 
     help_text: ClassVar[str] = ""
-    """The help text of the configuration (can contain HTML)."""
+    """The help text of the configuration (can contain HTML), with a `%(name)s` placeholder for each of its values."""
+
+    help_text_values: ClassVar[Dict[str, object]] = {}  # noqa: UP006 - describe() evaluates it, and dict[...] fails on Python < 3.9
+    """The values of the placeholders of the help text, by name."""
 
     variant_field_name: ClassVar[str] = ""
     """The name of the field that chooses among the variants, e.g. the type of an output. Empty if no field does."""
+
+    requirements: ClassVar[Tuple[Requirement, ...]] = ()  # noqa: UP006 - describe() evaluates it, and tuple[...] fails on Python < 3.9
+    """What the system must provide for a settings item with the configuration to work, e.g. an enabled I2C bus."""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Check how the fields of the configuration are declared.

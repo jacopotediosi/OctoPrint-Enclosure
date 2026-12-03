@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from octoprint_enclosure.config import config_field
 from octoprint_enclosure.inputs.config import InputConfig, PullResistor
+from octoprint_enclosure.requirements import GpioMemoryRequirement
 from octoprint_enclosure.utils import N_
 
 if TYPE_CHECKING:
@@ -22,7 +23,14 @@ class GpioInputError(Exception):
 class GpioConfig(InputConfig):
     """The configuration of a GPIO input."""
 
-    gpio_pin: int = config_field(label=N_("GPIO"), min_value=0, in_summary=True)
+    requirements = (GpioMemoryRequirement(),)
+
+    gpio_pin: int = config_field(
+        label=N_("GPIO"),
+        help_text=N_("GPIO number, not the physical pin number, e.g. 17 for GPIO 17 on physical pin 11."),
+        min_value=0,
+        in_summary=True,
+    )
     """The GPIO pin of the input."""
 
     input_pull_resistor: PullResistor = config_field(

@@ -40,7 +40,13 @@ DEFAULT_OCTOPRINT_URL = "http://127.0.0.1:5000"
 SECURITY_SCHEME_NAME = "apiKey"
 """The name of the security scheme of the documentation."""
 
-JSON_SCHEMA_TYPES: dict[object, str] = {bool: "boolean", int: "integer", float: "number", str: "string"}
+JSON_SCHEMA_TYPES: dict[object, str] = {
+    bool: "boolean",
+    int: "integer",
+    float: "number",
+    str: "string",
+    dict: "object",
+}
 """The name JSON Schema gives to each Python type an attribute of a response can have."""
 
 FLASK_CONVERTER_SCHEMAS: dict[str, dict[str, object]] = {
@@ -164,7 +170,7 @@ class OpenApiDocument:
 
     def _info_description(self) -> str:
         permission_table = [
-            "| Permission | Key | Description | Default groups |",
+            "| Plugin permission | Key | Description | Default groups |",
             "|---|---|---|---|",
         ]
         for permission in PluginPermission:
@@ -180,9 +186,9 @@ class OpenApiDocument:
             ),
             "## Permissions",
             (
-                "Each endpoint needs a permission of the plugin. OctoPrint gives the permissions to groups and users "
-                "(OctoPrint Settings > Access Control), and a request has the permissions of its user, "
-                "e.g. the user of its API key."
+                "Each endpoint needs a permission of the plugin, listed below, or one of OctoPrint where it says so. "
+                "OctoPrint gives the permissions to groups and users (OctoPrint Settings > Access Control), "
+                "and a request has the permissions of its user, e.g. the user of its API key."
             ),
             "\n".join(permission_table),
             "## Push messages",
@@ -195,8 +201,9 @@ class OpenApiDocument:
                 "- `inputs`: the same list as `GET /inputs`\n"
                 "- `outputs`: the same list as `GET /outputs`\n"
                 "- `automations`: the same list as `GET /automations`\n"
+                "- `unmet_requirements`: the same list as `GET /requirements/unmet`, after each save of the settings\n"
                 "- `sensor_test`: the outcome of a test started with `POST /inputs/sensor-test`, as a "
-                "`SensorTestOutcomeResponse`, sent only to the users with the Test sensors permission"
+                "`SensorTestOutcomeResponse`, sent only to the users with the Settings permission of OctoPrint"
             ),
         ]
         return "\n\n".join(paragraphs)
@@ -204,7 +211,15 @@ class OpenApiDocument:
     def _operation(self, route: Route, operation_id: str, tag: dict[str, object]) -> dict[str, object]:
         # The first line of the docstring of the method is the summary, the rest opens the description
         summary, _, details = (inspect.getdoc(route.function) or "").partition("\n\n")
-        description = f'Needs the "{route.permission.label}" permission.'
+
+        permission = route.permission
+        if isinstance(permission, PluginPermission):
+            description = f'Needs the "{permission.label}" permission.'
+            permission_key = permission.octoprint_key
+        else:
+            description = f'Needs the "{permission.get_name()}" OctoPrint permission.'
+            permission_key = permission.key
+
         if details:
             description = f"{details}\n\n{description}"
 
@@ -213,7 +228,7 @@ class OpenApiDocument:
             "summary": summary,
             "description": description,
             "operationId": operation_id,
-            "security": [{SECURITY_SCHEME_NAME: [route.permission.octoprint_key]}],
+            "security": [{SECURITY_SCHEME_NAME: [permission_key]}],
         }
 
         parameters = [
