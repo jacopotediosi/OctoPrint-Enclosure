@@ -65,7 +65,7 @@ class PrinterAction(Action[PrinterConfig]):
     def _toggle_job(self) -> None:
         if not self._printer.is_operational():
             self._printer.connect()
-        elif self._printer.is_printing():
+        elif self._printer.is_printing() or self._printer.is_paused():
             self._printer.cancel_print()
         elif self._printer.is_ready():
             self._printer.start_print()
