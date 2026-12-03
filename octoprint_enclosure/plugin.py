@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from .hardware import GpioBackend, I2cBackend
 
 
+# nosemgrep (every route checks its own permission, see api/routes.py)
 class EnclosurePlugin(
     octoprint.plugin.AssetPlugin,
     octoprint.plugin.BlueprintPlugin,

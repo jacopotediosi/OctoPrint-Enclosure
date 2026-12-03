@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from octoprint_enclosure.plugin_context import PluginContext
 
 
+# nosemgrep (OctoPrint reads the CSRF protection from the plugin class, which enables it)
 class BaseApi(octoprint.plugin.BlueprintPlugin):
     """The base of the HTTP APIs of the plugin."""
 
